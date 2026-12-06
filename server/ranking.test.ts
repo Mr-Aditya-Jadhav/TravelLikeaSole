@@ -1,8 +1,5 @@
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Candidate, Evidence } from '../src/lib/research.ts';
 import { buildDraft, defaultInput, defaultStyle, type TravelStyle } from '../src/lib/planner.ts';
 import {
@@ -17,14 +14,7 @@ import {
   destinationMatch,
 } from './ranking.ts';
 
-const directory = mkdtempSync(join(tmpdir(), 'sole-ranking-'));
-process.env.DATA_DIRECTORY = directory;
 const { schedule, replaceItem, preserveResearchedPlan } = await import('./planning.ts');
-const { store } = await import('./store.ts');
-after(() => {
-  store.db.close();
-  rmSync(directory, { recursive: true, force: true });
-});
 const NOW = Date.now();
 const slug = (name: string) => name.toLowerCase().replace(/\W+/g, '-');
 function candidate(name: string, overrides: Partial<Candidate> = {}): Candidate {

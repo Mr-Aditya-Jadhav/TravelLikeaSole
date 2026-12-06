@@ -1,5 +1,5 @@
 import type { Trip, TripInput, TravelStyle } from './planner';
-import type { ServerStatus, TripWatch } from './research';
+import type { SavedProfile, ServerStatus } from './research';
 
 export class ApiError extends Error {
   status: number;
@@ -11,8 +11,10 @@ export class ApiError extends Error {
   }
 }
 let bootstrap: Promise<ServerStatus> | null = null;
+let sessionRevision = 0;
 async function request<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
   if (path !== '/status') await getStatus();
+  const revision = sessionRevision;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -37,6 +39,8 @@ async function request<T>(path: string, method = 'GET', data?: unknown): Promise
       response.status,
     );
   }
+  if (revision !== sessionRevision)
+    throw new ApiError('Your browser profile changed. Please retry.', 409, 'SESSION_CHANGED');
   if (!response.ok) {
     const error = payload as { error?: string; code?: string };
     throw new ApiError(
@@ -57,8 +61,42 @@ function getStatus() {
 }
 export const api = {
   status: getStatus,
-  createTrip: async (input: TripInput, style: TravelStyle, requestId: string) =>
-    (await request<{ trip: Trip }>('/trips', 'POST', { input, style, requestId })).trip,
+  profile: async () => (await request<{ profile: SavedProfile }>('/profile')).profile,
+  saveProfile: async (data: {
+    name: string | null;
+    preferences: TravelStyle;
+    consent: true;
+    version: number;
+  }) => (await request<{ profile: SavedProfile }>('/profile', 'PUT', data)).profile,
+  requestEmail: (email: string, purpose: 'recover' | 'link') =>
+    request<{ challengeId: string; message: string }>('/profile/email/request', 'POST', {
+      email,
+      purpose,
+    }),
+  confirmEmail: async (email: string, challengeId: string, code: string) => {
+    const result = await request<{ profile: SavedProfile }>('/profile/email/confirm', 'POST', {
+      email,
+      challengeId,
+      code,
+    });
+    sessionRevision++;
+    bootstrap = null;
+    return result.profile;
+  },
+  deleteMyData: async () => {
+    await request('/my-data', 'DELETE', { confirm: true });
+    sessionRevision++;
+    bootstrap = null;
+  },
+
+  createTrip: async (
+    input: TripInput,
+    style: TravelStyle,
+    requestId: string,
+    turnstileToken?: string,
+  ) =>
+    (await request<{ trip: Trip }>('/trips', 'POST', { input, style, requestId, turnstileToken }))
+      .trip,
   listTrips: async () => (await request<{ trips: Trip[] }>('/trips')).trips,
   getTrip: async (id: string) => (await request<{ trip: Trip }>(`/trips/${id}`)).trip,
   editTrip: async (id: string, data: Record<string, unknown>) =>
@@ -66,12 +104,7 @@ export const api = {
   deleteTrip: (id: string) => request(`/trips/${id}`, 'DELETE', {}),
   cancel: async (id: string) =>
     (await request<{ trip: Trip }>(`/trips/${id}/cancel`, 'POST', {})).trip,
-  retry: async (id: string) =>
-    (await request<{ trip: Trip }>(`/trips/${id}/research`, 'POST', {})).trip,
-  watches: async (id: string) =>
-    (await request<{ watches: TripWatch[] }>(`/trips/${id}/watches`)).watches,
-  createWatch: async (id: string, data: Record<string, unknown>) =>
-    (await request<{ watch: TripWatch }>(`/trips/${id}/watches`, 'POST', data)).watch,
-  watchAction: async (id: string, action: string, data: Record<string, unknown> = {}) =>
-    (await request<{ watch: TripWatch }>(`/watches/${id}/${action}`, 'POST', data)).watch,
+  retry: async (id: string, turnstileToken?: string, retryId?: string) =>
+    (await request<{ trip: Trip }>(`/trips/${id}/research`, 'POST', { turnstileToken, retryId }))
+      .trip,
 };

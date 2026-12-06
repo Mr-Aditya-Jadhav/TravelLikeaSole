@@ -1,35 +1,28 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { finalConflicts } from './constraints.ts';
 import { createHash } from 'node:crypto';
+import {
+  profile,
+  saveProfile,
+  saveProfileSchema,
+  requestEmail,
+  confirmEmail,
+  emailRequestSchema,
+  emailConfirmSchema,
+  deleteMyData,
+} from './users.ts';
+import { lighterLimit, generationLimit } from './rate-limits.ts';
+import { verifyTurnstile } from './turnstile.ts';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { authenticateInternal, dispatchJob, type Defer } from './dispatch.ts';
 import { z } from 'zod';
 import { body, checkOrigin, session, AppError } from './security.ts';
 import { config } from './config.ts';
 import { store } from './store.ts';
 import { createTrip, cancelJob, interpret, type ResearchJob, type TripRecord } from './jobs.ts';
-import { createTripSchema, editSchema, styleSchema, watchSchema } from './schemas.ts';
+import { createTripSchema, editSchema, styleSchema } from './schemas.ts';
 import { validateInput } from '../src/lib/planner.ts';
 import { replaceItem, schedule } from './planning.ts';
 import { rankCandidates, BEAM_WIDTH, RANKING_VERSION } from './ranking.ts';
-import {
-  createWatch,
-  ingest,
-  publicWatch,
-  watchAction,
-  webhookEnabled,
-  type WatchRecord,
-} from './watches.ts';
-
-const rate = new Map<string, { count: number; until: number }>();
-function limit(owner: string, operation: string, max: number, windowMs: number) {
-  const key = owner + operation;
-  const previous = rate.get(key);
-  const row =
-    previous && previous.until > Date.now() ? previous : { count: 0, until: Date.now() + windowMs };
-  row.count++;
-  rate.set(key, row);
-  if (row.count > max)
-    throw new AppError(429, 'Too many requests. Please wait before starting more research.');
-  if (rate.size > 10000) for (const [k, v] of rate) if (v.until < Date.now()) rate.delete(k);
-}
 export function json(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -38,98 +31,131 @@ export function json(res: ServerResponse, status: number, data: unknown) {
   });
   res.end(JSON.stringify(data));
 }
-const getTrip = (id: string, owner: string) => {
-  const record = store.get<TripRecord>('trips', id, owner);
-  if (!record) throw new AppError(404, 'This trip was not found in your session.');
+const getTrip = async (id: string, owner: string) => {
+  const record = await store.get<TripRecord>('trips', id, owner);
+  if (!record || (!record.saved && record.expiresAt <= Date.now()))
+    throw new AppError(404, 'This trip was not found in your session.');
   return record;
 };
-export async function api(req: IncomingMessage, res: ServerResponse) {
+export async function api(
+  req: IncomingMessage,
+  res: ServerResponse,
+  defer: Defer = (promise) => {
+    void promise.catch(() => console.error('Background job needs reconnection.'));
+  },
+) {
   try {
     const path = new URL(req.url || '/', `http://${req.headers.host}`).pathname;
-    const webhook = path.match(/^\/api\/webhooks\/monitors\/([a-f0-9]{64})$/);
-    if (webhook && req.method === 'POST') {
-      const hash = createHash('sha256').update(webhook[1]).digest('hex');
-      const mapping = store.get<{ watchId: string; owner: string }>('webhooks', hash);
-      if (!mapping) throw new AppError(404, 'Webhook not found.');
-      const record = store.get<WatchRecord>('watches', mapping.watchId, mapping.owner);
-      if (!record) throw new AppError(404, 'Webhook not found.');
-      const payload = z.record(z.string(), z.unknown()).parse(await body(req, 5000000));
-      const monitorId = payload.fetch_monitor_id || payload.search_monitor_id;
-      if (monitorId !== record.providerId)
-        throw new AppError(403, 'The monitor does not match this webhook.');
-      if (record.watch.status === 'active' && Date.parse(record.watch.expiresAt) > Date.now())
-        ingest(record, payload);
-      return json(res, 200, { received: true });
+    if (path === '/api/internal/advance' && req.method === 'POST') {
+      authenticateInternal(req);
+      const input = z
+        .object({ jobId: z.string().uuid(), owner: z.string().min(1).max(128) })
+        .parse(await body(req));
+      defer(dispatchJob(input.jobId, input.owner));
+      return json(res, 202, { accepted: true });
+    }
+    if (path === '/api/internal/cleanup' && req.method === 'GET') {
+      authenticateInternal(req);
+      return json(res, 200, { expiredTrips: await store.cleanup() });
     }
     checkOrigin(req);
-    const owner = session(req, res);
+    const identity = await session(req, res);
+    const owner = identity.userId;
+    if (['GET', 'HEAD'].includes(req.method || '')) await lighterLimit(owner, 'reads', 180);
+    if (path === '/api/profile' && req.method === 'GET')
+      return json(res, 200, { profile: await profile(owner) });
+    if (path === '/api/profile' && req.method === 'PUT') {
+      await lighterLimit(owner, 'profile-save', 10);
+      return json(res, 200, {
+        profile: await saveProfile(owner, saveProfileSchema.parse(await body(req))),
+      });
+    }
+    if (path === '/api/profile/email/request' && req.method === 'POST') {
+      return json(
+        res,
+        202,
+        await requestEmail(identity, emailRequestSchema.parse(await body(req)), defer),
+      );
+    }
+    if (path === '/api/profile/email/confirm' && req.method === 'POST') {
+      await lighterLimit(owner, 'email-confirm', 10, 600);
+      return json(res, 200, {
+        profile: await confirmEmail(identity, emailConfirmSchema.parse(await body(req)), res),
+      });
+    }
+    if (path === '/api/my-data' && req.method === 'DELETE') {
+      await lighterLimit(owner, 'delete-data', 3, 3600);
+      const confirmation = z.object({ confirm: z.literal(true) }).parse(await body(req));
+      await deleteMyData(identity, res, defer);
+      return json(res, 200, { deleted: confirmation.confirm });
+    }
     if (path === '/api/status' && req.method === 'GET')
       return json(res, 200, {
-        configured: !!config.apiKey,
+        configured: config.researchConfigured,
         mode: config.production ? 'production' : 'development',
-        monitoringDelivery: webhookEnabled() ? 'webhook' : 'server',
-        capabilities: [
-          'Search',
-          'Fetch',
-          'Browser',
-          'Agent',
-          ...(config.monitoringEnabled ? ['Monitor'] : []),
-        ],
+        databaseConfigured: !!process.env.DATABASE_URL,
+        capabilities: ['Search', 'Fetch', 'Agent'],
       });
     if (path === '/api/profiles/interpret' && req.method === 'POST') {
-      limit(owner, 'profiles', 60, 60000);
+      await lighterLimit(owner, 'profile-interpret', 10, 3600);
       const style = styleSchema.parse(await body(req));
-      return json(res, 200, interpret(style, owner));
+      return json(res, 200, await interpret(style, owner));
     }
     if (path === '/api/trips' && req.method === 'GET')
       return json(res, 200, {
-        trips: store
-          .list<TripRecord>('trips', owner)
+        trips: (await store.list<TripRecord>('trips', owner))
           .filter((r) => r.saved)
           .map((r) => ({ ...r.trip, saved: true })),
       });
     if (path === '/api/trips' && req.method === 'POST') {
-      if (!config.apiKey)
+      if (!config.researchConfigured)
         throw new AppError(
           503,
-          'Set TINYFISH_API_KEY on the server before planning a trip.',
+          'Set Tavily and OpenAI credentials and model names on the backend before planning a trip.',
           'NOT_CONFIGURED',
         );
       const parsed = createTripSchema.parse(await body(req));
       const issue = validateInput(parsed.input);
       if (issue) throw new AppError(400, issue);
-      if (!store.get('requests', owner + parsed.requestId, owner)) {
-        limit(owner, 'create-trip', 8, 3600000);
-        limit(req.socket.remoteAddress || 'unknown-ip', 'create-trip-ip', 20, 3600000);
-        limit('server', 'create-trip-global', 50, 3600000);
+      if (!(await store.request(owner, parsed.requestId))) {
+        const hash = createHash('sha256')
+          .update(JSON.stringify({ input: parsed.input, style: parsed.style }))
+          .digest('hex');
+        await lighterLimit(owner, 'bot-attempts', 10, 600);
+        await verifyTurnstile(
+          owner,
+          parsed.requestId,
+          hash,
+          parsed.turnstileToken || '',
+          req.headers.origin || 'http://' + req.headers.host,
+        );
+        const user = await profile(owner);
+        await generationLimit(owner, user.email, parsed.requestId, req);
       }
-      return json(res, 202, {
-        trip: createTrip(parsed.input, parsed.style, owner, parsed.requestId),
-      });
+      const trip = await createTrip(parsed.input, parsed.style, owner, parsed.requestId);
+      defer(dispatchJob(trip.research!.jobId, owner));
+      return json(res, 202, { trip });
     }
-    const match = path.match(/^\/api\/trips\/([a-f0-9-]{36})(?:\/(research|cancel|watches))?$/);
+    const match = path.match(/^\/api\/trips\/([a-f0-9-]{36})(?:\/(research|cancel))?$/);
     if (match) {
-      const record = getTrip(match[1], owner);
+      const record = await getTrip(match[1], owner);
       const trip = record.trip;
       trip.saved = record.saved;
-      if (!match[2] && req.method === 'GET') return json(res, 200, { trip });
+      if (!match[2] && req.method === 'GET') {
+        if (['queued', 'researching', 'validating'].includes(trip.research?.status || ''))
+          defer(dispatchJob(trip.research!.jobId, owner));
+        return json(res, 200, { trip });
+      }
       if (!match[2] && req.method === 'DELETE') {
-        if (
-          store
-            .list<WatchRecord>('watches', owner)
-            .some(
-              (w) => w.watch.tripId === trip.id && ['active', 'creating'].includes(w.watch.status),
-            )
-        )
-          throw new AppError(409, 'Stop active watches before deleting this trip.');
         const job = trip.research?.jobId
-          ? store.get<ResearchJob>('jobs', trip.research.jobId, owner)
+          ? await store.get<ResearchJob>('jobs', trip.research.jobId, owner)
           : null;
         if (job && ['running', 'queued'].includes(job.status)) await cancelJob(job);
-        store.remove('trips', trip.id, owner);
+        await store.deleteTrip(trip.id, owner);
         return json(res, 200, { deleted: true });
       }
       if (!match[2] && req.method === 'PATCH') {
+        await lighterLimit(owner, 'replan', 20, 3600);
         const edit = editSchema.parse(await body(req));
         if (edit.version !== trip.version)
           throw new AppError(
@@ -140,7 +166,9 @@ export async function api(req: IncomingMessage, res: ServerResponse) {
         if (edit.action === 'save') {
           record.saved = true;
           trip.saved = true;
-          store.put('trips', trip.id, owner, record, trip.version);
+          trip.version++;
+          if (!(await store.compareAndSet('trips', trip.id, owner, edit.version, record)))
+            throw new AppError(409, 'A newer edit was saved first.', 'STALE_VERSION');
           return json(res, 200, { trip });
         }
         if (['queued', 'researching', 'validating'].includes(trip.research?.status || ''))
@@ -174,6 +202,8 @@ export async function api(req: IncomingMessage, res: ServerResponse) {
         if (edit.action === 'lock') {
           const item = next.days[edit.day].find((x) => x.id === edit.itemId);
           if (!item) throw new AppError(404, 'That activity was not found.');
+          if (item.fixed && !edit.locked)
+            throw new AppError(409, 'Fixed commitments stay locked.', 'FIXED_COMMITMENT');
           item.locked = edit.locked;
           next.version++;
         }
@@ -211,7 +241,14 @@ export async function api(req: IncomingMessage, res: ServerResponse) {
               'NO_ALTERNATIVE',
             );
         }
-        if (!store.compareAndSet('trips', trip.id, owner, edit.version, { ...record, trip: next }))
+        const conflicts = finalConflicts(next);
+        if (conflicts.length) throw new AppError(409, conflicts.join(' '), 'CONSTRAINT_CONFLICT');
+        if (
+          !(await store.compareAndSet('trips', trip.id, owner, edit.version, {
+            ...record,
+            trip: next,
+          }))
+        )
           throw new AppError(
             409,
             'A newer edit was saved first. Refresh your trip.',
@@ -220,63 +257,54 @@ export async function api(req: IncomingMessage, res: ServerResponse) {
         return json(res, 200, { trip: next });
       }
       if (match[2] === 'cancel' && req.method === 'POST') {
-        const job = store.get<ResearchJob>('jobs', trip.research!.jobId, owner);
-        if (job) await cancelJob(job);
-        return json(res, 200, { trip: getTrip(trip.id, owner).trip });
+        const job = await store.get<ResearchJob>('jobs', trip.research!.jobId, owner);
+        if (job) {
+          await cancelJob(job);
+          defer(dispatchJob(job.id, owner));
+        }
+        return json(res, 200, { trip: (await getTrip(trip.id, owner)).trip });
       }
       if (match[2] === 'research' && req.method === 'POST') {
-        const job = store.get<ResearchJob>('jobs', trip.research!.jobId, owner);
+        const job = await store.get<ResearchJob>('jobs', trip.research!.jobId, owner);
         if (!job) throw new AppError(404, 'Research job not found.');
         if (['running', 'queued'].includes(job.status)) return json(res, 202, { trip });
-        limit(owner, 'retry', 4, 3600000);
+        const retry = z
+          .object({ turnstileToken: z.string().min(1).max(2048), retryId: z.uuid() })
+          .parse(await body(req));
+        if (job.retryRequestId === retry.retryId) return json(res, 200, { trip });
+        await verifyTurnstile(
+          owner,
+          retry.retryId,
+          trip.id + ':' + trip.version,
+          retry.turnstileToken,
+          req.headers.origin || 'http://' + req.headers.host,
+        );
+        await lighterLimit(owner, 'research-retry', 4, 3600);
+        job.retryRequestId = retry.retryId;
         job.status = 'queued';
+        job.socialDone = false;
         // Completed stages are reusable. A known provider run is polled again, never duplicated.
-        if (!job.agentCandidates?.length) {
+        if (!job.agent?.candidates.length) {
           job.agentDone = false;
-          job.agentRetried = false;
+          job.agent = undefined;
         }
-        if (!job.browserCandidates?.length) {
-          job.browserAttempted = false;
-          job.browserDone = false;
+        if (!job.documents?.length) {
+          job.documents = [];
+          job.fetchIndex = 0;
         }
-        if (!job.documents?.length) job.documents = undefined;
         job.gaps = [];
-        if (!job.leads?.length) job.leads = undefined;
+        if (!job.leads?.length) {
+          job.leads = [];
+          job.searchIndex = 0;
+        }
         trip.research!.status = 'queued';
         trip.research!.phase = 'Retrying missing research';
-        store.put('jobs', job.id, owner, job);
-        store.put('trips', trip.id, owner, record, trip.version);
+        trip.version++;
+        if (!(await store.requeueJob(job.id, owner, job, record, trip.version - 1)))
+          throw new AppError(409, 'A newer edit was saved first.', 'STALE_VERSION');
+        defer(dispatchJob(job.id, owner));
         return json(res, 202, { trip });
       }
-      if (match[2] === 'watches' && req.method === 'GET')
-        return json(res, 200, {
-          watches: store
-            .list<WatchRecord>('watches', owner)
-            .filter((w) => w.watch.tripId === trip.id)
-            .map(publicWatch),
-        });
-      if (match[2] === 'watches' && req.method === 'POST') {
-        limit(owner, 'watch-create', 12, 3600000);
-        const input = watchSchema.parse(await body(req));
-        return json(res, 201, { watch: await createWatch(owner, trip.id, input) });
-      }
-    }
-    const watch = path.match(/^\/api\/watches\/([a-f0-9-]{36})\/(pause|resume|stop|run|dismiss)$/);
-    if (watch && req.method === 'POST') {
-      const record = store.get<WatchRecord>('watches', watch[1], owner);
-      if (!record) throw new AppError(404, 'Watch not found.');
-      if (watch[2] === 'dismiss') {
-        const { changeId } = z.object({ changeId: z.string().max(200) }).parse(await body(req));
-        record.watch.changes = record.watch.changes.map((c) =>
-          c.id === changeId ? { ...c, disposition: 'dismissed' } : c,
-        );
-        store.put('watches', record.watch.id, owner, record);
-        return json(res, 200, { watch: record.watch });
-      }
-      limit(owner, 'watch-actions', 20, 3600000);
-      return json(res, 200, {
-        watch: await watchAction(record, watch[2] as 'pause' | 'resume' | 'stop' | 'run'),
-      });
     }
     throw new AppError(404, 'This API route was not found.');
   } catch (error) {
@@ -285,8 +313,14 @@ export async function api(req: IncomingMessage, res: ServerResponse) {
         error: error.issues.map((i) => `${i.path.join('.') || 'request'}: ${i.message}`).join('; '),
         code: 'VALIDATION',
       });
-    if (error instanceof AppError)
-      return json(res, error.status, { error: error.message, code: error.code });
+    if (error instanceof AppError) {
+      if (error.retryAfter) res.setHeader('Retry-After', String(error.retryAfter));
+      return json(res, error.status, {
+        error: error.message,
+        code: error.code,
+        ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}),
+      });
+    }
     console.error('API request failed:', error instanceof Error ? error.name : 'UnknownError');
     return json(res, 500, {
       error: 'The server could not complete this request. Please try again.',

@@ -1,0 +1,309 @@
+:root {
+  --sole-bg: #f5f7f2;
+  --sole-surface: #fff;
+  --sole-ink: #123d42;
+  --sole-muted: #52696d;
+  --sole-accent: #116e7e;
+  --sole-accent-hover: #0d5663;
+  --sole-border: #cbdcda;
+  --sole-soft: #e6f0ed;
+  --sole-warm: #a44c32;
+  --sole-shadow: 0 16px 48px #123d4210;
+  --sole-radius: 16px;
+  --sole-space: 8px;
+  --sole-duration: 160ms;
+  --green: var(--sole-accent);
+  --green-dark: var(--sole-accent-hover);
+  --ink: var(--sole-ink);
+  --muted: var(--sole-muted);
+  --line: var(--sole-border);
+  --cream: var(--sole-bg);
+  --pale: var(--sole-soft);
+  --orange: var(--sole-warm);
+  font-family: Manrope, 'DM Sans', system-ui, sans-serif;
+  color: var(--sole-ink);
+  background: var(--sole-bg);
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --sole-bg: #0e2229;
+  --sole-surface: #162f37;
+  --sole-ink: #e6f1ee;
+  --sole-muted: #b6c9c7;
+  --sole-accent: #80d1d7;
+  --sole-accent-hover: #ace4e6;
+  --sole-border: #3b5961;
+  --sole-soft: #203f46;
+  --sole-warm: #f0b193;
+  --sole-shadow: 0 16px 48px #0003;
+  color-scheme: dark;
+}
+body,
+.app-main,
+.content {
+  background: var(--sole-bg);
+  color: var(--sole-ink);
+}
+h1,
+h2,
+.hero-title,
+.planner-header h2,
+.landing-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+button,
+a,
+input,
+select,
+textarea,
+summary {
+  transition:
+    background-color var(--sole-duration),
+    color var(--sole-duration),
+    border-color var(--sole-duration);
+}
+a {
+  color: var(--sole-accent);
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--sole-accent);
+  outline-offset: 4px;
+}
+.sidebar,
+.topbar,
+.planner-dialog,
+.modal,
+.dialog,
+.style-editor-card,
+.style-summary-card,
+.budget-card,
+.day-card,
+.itinerary-card,
+.research-progress,
+.comparison-block,
+.info-dialog,
+.profile-manager,
+.know-card {
+  background: var(--sole-surface);
+  color: var(--sole-ink);
+  border-color: var(--sole-border);
+}
+.topbar {
+  border-bottom: 1px solid var(--sole-border);
+}
+.button-primary {
+  background: var(--sole-accent);
+  color: var(--sole-bg);
+  border-color: var(--sole-accent);
+}
+.button-primary:hover {
+  background: var(--sole-accent-hover);
+}
+.button-ghost,
+.chip,
+input,
+select,
+textarea {
+  color: var(--sole-ink);
+  border-color: var(--sole-border);
+  background: var(--sole-surface);
+}
+.chip.selected,
+[aria-pressed='true'].chip,
+.segmented button[aria-pressed='true'] {
+  background: var(--sole-soft);
+  border-color: var(--sole-accent);
+  color: var(--sole-ink);
+  box-shadow: inset 0 0 0 1px var(--sole-accent);
+}
+.chip.selected::after {
+  content: ' ✓';
+  font-weight: 700;
+}
+.field-note,
+.muted,
+.eyebrow {
+  color: var(--sole-muted);
+}
+.theme-toggle {
+  padding: 8px 12px;
+  border: 1px solid var(--sole-border);
+  border-radius: 99px;
+  background: var(--sole-surface);
+  color: var(--sole-ink);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.global-footer {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 24px;
+  color: var(--sole-muted);
+  font-size: 0.85rem;
+}
+.global-footer a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+.advanced-grid label,
+.commitment-row label {
+  display: grid;
+  gap: 8px;
+}
+.advanced-grid input:not([type='checkbox']),
+.advanced-grid select,
+.commitment-row input {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--sole-border);
+  border-radius: 8px;
+}
+.advanced-style,
+.advanced-trip {
+  padding: 16px 0;
+}
+.advanced-style summary,
+.advanced-trip summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.commitment-row {
+  display: grid;
+  grid-template-columns: 2fr 60px 1fr 1fr auto;
+  gap: 8px;
+  margin: 16px 0;
+  align-items: end;
+}
+.know-before {
+  margin: 32px 0;
+  padding: 24px;
+  background: var(--sole-soft);
+  border: 1px solid var(--sole-border);
+  border-radius: var(--sole-radius);
+}
+.know-before > p {
+  line-height: 1.7;
+  max-width: 75ch;
+}
+.know-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.know-card {
+  padding: 20px;
+  border: 1px solid var(--sole-border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.know-card h3 {
+  line-height: 1.4;
+}
+.know-card p {
+  line-height: 1.7;
+}
+.know-card details p {
+  white-space: pre-wrap;
+  max-height: 250px;
+  overflow: auto;
+}
+.know-before .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.know-before .segmented button {
+  padding: 10px 16px;
+  border: 1px solid var(--sole-border);
+  border-radius: 99px;
+  background: var(--sole-surface);
+  color: var(--sole-ink);
+}
+[data-theme='dark'] .hero,
+[data-theme='dark'] .discovery-hero,
+[data-theme='dark'] .trip-card,
+[data-theme='dark'] .style-fields,
+[data-theme='dark'] .selection-card,
+[data-theme='dark'] .research-api-stages span,
+[data-theme='dark'] .plan-item,
+[data-theme='dark'] .saved-trip-card {
+  background-color: var(--sole-surface);
+  color: var(--sole-ink);
+}
+[data-theme='dark'] .text-button,
+[data-theme='dark'] .icon-button,
+[data-theme='dark'] h3,
+[data-theme='dark'] h4,
+[data-theme='dark'] .planner-header p,
+[data-theme='dark'] label,
+[data-theme='dark'] legend {
+  color: var(--sole-ink);
+}
+[data-theme='dark'] .info-banner,
+[data-theme='dark'] .sole-tip {
+  background: var(--sole-soft);
+  color: var(--sole-ink);
+}
+[data-theme='dark'] dialog {
+  background: var(--sole-surface);
+  color: var(--sole-ink);
+}
+@media (max-width: 700px) {
+  .commitment-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .commitment-row label:first-child {
+    grid-column: 1/-1;
+  }
+  .know-before {
+    padding: 16px;
+  }
+  .theme-toggle {
+    font-size: 0.75rem;
+    padding: 6px 8px;
+  }
+  .content,
+  .app-main,
+  .planner-dialog {
+    min-width: 0;
+  }
+  .topbar {
+    gap: 8px;
+  }
+  .know-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

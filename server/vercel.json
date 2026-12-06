@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --prefix ..",
+  "buildCommand": "npm run typecheck:server --prefix ..",
+  "functions": {
+    "api/handler.ts": { "maxDuration": 120, "includeFiles": "../src/lib/**" }
+  },
+  "rewrites": [{ "source": "/api/:path*", "destination": "/api/handler?__route=:path*" }],
+  "crons": [{ "path": "/api/internal/cleanup", "schedule": "0 3 * * *" }]
+}

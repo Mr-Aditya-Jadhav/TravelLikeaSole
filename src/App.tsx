@@ -1,3 +1,7 @@
+import ThemeToggle from './components/ThemeToggle';
+import './tokens.css';
+import ProfileManager from './components/ProfileManager';
+import './profile.css';
 import { useEffect, useState } from 'react';
 import {
   ArrowDown,
@@ -44,10 +48,9 @@ import StyleFields from './components/StyleFields';
 import Itinerary from './components/Itinerary';
 import { api } from './lib/api';
 import { isResearching, SourcesDialog } from './components/Research';
-import WatchDialog from './components/WatchDialog';
 
 type Page = 'discover' | 'trips' | 'saved' | 'style';
-type InfoPanel = 'help' | 'sources' | 'watch' | null;
+type InfoPanel = 'help' | 'sources' | null;
 const storage = {
   read(key: string): unknown {
     try {
@@ -82,10 +85,6 @@ function isStyle(value: unknown): value is TravelStyle {
     Array.isArray(data.interests) &&
     data.interests.every((x) => typeof x === 'string')
   );
-}
-function savedStyle(): TravelStyle | null {
-  const value = storage.read('style');
-  return isStyle(value) ? value : null;
 }
 function savedTrips(): Trip[] {
   const value = storage.read('trips');
@@ -150,10 +149,9 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [searchDestination, setSearchDestination] = useState('');
   const [plannerInput, setPlannerInput] = useState<TripInput | null>(null);
-  const [profile, setProfile] = useState<TravelStyle | null>(savedStyle);
-  const [styleEdit, setStyleEdit] = useState<TravelStyle>(
-    () => savedStyle() || { ...defaultStyle },
-  );
+  const [profile, setProfile] = useState<TravelStyle | null>(null);
+  const [profileVersion, setProfileVersion] = useState<number | null>(null);
+  const [styleEdit, setStyleEdit] = useState<TravelStyle>(() => ({ ...defaultStyle }));
   const [saved, setSaved] = useState<string[]>(() => {
     const value = storage.read('places');
     return Array.isArray(value) ? value.filter((x) => typeof x === 'string') : [];
@@ -171,7 +169,9 @@ export default function App() {
       .then(async (status) => {
         if (!alive) return;
         if (!status.configured)
-          setConnectionError('Live research needs a TinyFish API key in the server configuration.');
+          setConnectionError(
+            'Live research needs Tavily and OpenAI credentials in the backend configuration.',
+          );
         const serverTrips = await api.listTrips();
         if (alive)
           setTrips((local) => [
@@ -255,15 +255,47 @@ export default function App() {
           : 'Destination removed from saved places.',
     );
   };
-  const saveProfile = (value: TravelStyle) => {
-    setProfile(value);
-    setStyleEdit(value);
-    setToast(
-      storage.write('style', value)
-        ? 'Your travel style is saved on this browser.'
-        : 'Your style is available this session. Browser storage is unavailable.',
-    );
+  const saveProfile = async (value: TravelStyle) => {
+    try {
+      const current = await api.profile();
+      if (profileVersion !== null && current.version !== profileVersion)
+        throw new Error('Your saved profile changed. Refresh it before saving.');
+      if (profileVersion === null && current.preferences)
+        throw new Error(
+          'A saved profile is available. Review it before replacing its preferences.',
+        );
+      const saved = await api.saveProfile({
+        name: current.name,
+        preferences: value,
+        consent: true,
+        version: current.version,
+      });
+      setProfileVersion(saved.version);
+      setProfile(saved.preferences);
+      setStyleEdit(value);
+      storage.remove('style');
+      setToast('Your travel style is saved on the server.');
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Could not save preferences.');
+      throw error;
+    }
   };
+  useEffect(() => {
+    let active = true;
+    void api
+      .profile()
+      .then((p) => {
+        if (active) setProfileVersion(p.version);
+        if (active && p.preferences) {
+          setProfile(p.preferences);
+          setStyleEdit(p.preferences);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const saveTrip = async () => {
     if (!activeTrip) return;
     if (activeTrip.serverOwned) {
@@ -326,7 +358,9 @@ export default function App() {
             loading="lazy"
           />
         </button>
-        <span className="destination-tag">{d.tag}</span>
+        <span className="destination-tag">
+          {d.id === 'kyoto' ? 'Launch destination' : 'Untested · best effort'}
+        </span>
         <button
           className={`save-button ${saved.includes(d.id) ? 'is-saved' : ''}`}
           aria-label={`${saved.includes(d.id) ? 'Unsave' : 'Save'} ${d.name}`}
@@ -485,6 +519,7 @@ export default function App() {
               <Waves size={17} />
               Find your current. Travel your way.
             </span>
+            <ThemeToggle />
             <button
               className="topbar-profile"
               aria-label="Open my travel style"
@@ -896,7 +931,7 @@ export default function App() {
                   )}
                   <p className="storage-note">
                     <ShieldCheck size={15} />
-                    Saved trips belong to this browser’s private session. Your reusable travel style
+                    Saved trips belong to your private traveler profile. Your reusable travel style
                     is saved separately, with your permission.
                   </p>
                 </div>
@@ -915,36 +950,39 @@ export default function App() {
                     <section className="style-editor">
                       <div className="style-editor-heading">
                         <h2>The little things that make it yours.</h2>
-                        <span>{profile ? 'Saved on this browser' : 'Not saved yet'}</span>
+                        <span>{profile ? 'Saved on the server' : 'Not saved yet'}</span>
                       </div>
                       <StyleFields value={styleEdit} onChange={setStyleEdit} />
-                      <div className="style-save-row">
-                        <p>
-                          <ShieldCheck size={16} />
-                          Save only if you’d like to reuse this style on this browser.
-                        </p>
-                        <button
-                          className="button button-primary"
-                          onClick={() => saveProfile(styleEdit)}
-                        >
-                          Save my travel style
-                          <Check size={17} />
-                        </button>
-                      </div>
-                      {profile && (
-                        <button
-                          className="text-button delete-style"
-                          onClick={() => {
-                            storage.remove('style');
-                            setProfile(null);
-                            setStyleEdit({ ...defaultStyle });
-                            setToast('Your saved travel style has been deleted.');
-                          }}
-                        >
-                          <Trash2 size={15} />
-                          Delete my saved style
-                        </button>
-                      )}
+                      <ProfileManager
+                        style={styleEdit}
+                        onChange={(p, recovered) => {
+                          setProfileVersion(p.version);
+                          setProfile(p.preferences);
+                          setStyleEdit(p.preferences || { ...defaultStyle });
+                          storage.remove('style');
+                          if (recovered) {
+                            sessionStorage.removeItem('sole.activeTrip');
+                            setActiveTrip(null);
+                            void api
+                              .listTrips()
+                              .then(setTrips)
+                              .catch(() => setTrips([]));
+                          }
+                        }}
+                        onClear={() => {
+                          setProfileVersion(null);
+                          sessionStorage.removeItem('sole.activeTrip');
+                          setProfile(null);
+                          setStyleEdit({ ...defaultStyle });
+                          setActiveTrip(null);
+                          setTrips([]);
+                          storage.remove('style');
+                          storage.remove('trips');
+                          storage.remove('active-trip');
+                          storage.remove('places');
+                          setSaved([]);
+                        }}
+                      />
                     </section>
                     <aside>
                       <div className="style-summary-card">
@@ -1047,9 +1085,6 @@ export default function App() {
       {info === 'sources' && activeTrip && (
         <SourcesDialog trip={activeTrip} onClose={() => setInfo(null)} />
       )}
-      {info === 'watch' && activeTrip?.serverOwned && (
-        <WatchDialog trip={activeTrip} onClose={() => setInfo(null)} />
-      )}
       {info === 'help' && (
         <Dialog title="Meet Sole" onClose={() => setInfo(null)}>
           <div className="info-dialog">
@@ -1067,14 +1102,14 @@ export default function App() {
                 <span>2</span>Pick your pace, interests, and preferences.
               </div>
               <div>
-                <span>3</span>Review live sources, adjust your plan, and watch for useful changes.
+                <span>3</span>Review sources, inspect gaps, and adjust your plan.
               </div>
             </div>
             <div className="info-banner">
               <Info size={17} />
               <p>
-                Sole uses TinyFish Search, Fetch, Agent, Browser, and opt-in Monitor. Source gaps
-                are visible, and purchases always stay with you.
+                Sole researches public sources. Source gaps are visible, and purchases always stay
+                with you.
               </p>
             </div>
             <button className="button button-primary" onClick={() => setInfo(null)}>
@@ -1084,22 +1119,12 @@ export default function App() {
           </div>
         </Dialog>
       )}
-      {info === 'watch' && !activeTrip?.serverOwned && (
-        <Dialog title="Research this trip first" onClose={() => setInfo(null)}>
-          <div className="info-dialog">
-            <Sole />
-            <h2>First, a few real sources.</h2>
-            <p>
-              This is an older local draft. Select Research this trip in the itinerary to collect
-              live evidence, then choose a source or topic to watch.
-            </p>
-            <button className="button button-primary" onClick={() => setInfo(null)}>
-              Got it
-              <Check size={17} />
-            </button>
-          </div>
-        </Dialog>
-      )}
+      <footer className="global-footer">
+        <a href="/about">About Sole</a>
+        <a href="/terms">Terms (draft)</a>
+        <a href="/privacy">Privacy (draft)</a>
+        <span>Find your current. Travel your way.</span>
+      </footer>
       {toast && (
         <div className="toast" role="status">
           <Check size={17} />

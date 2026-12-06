@@ -1,3 +1,4 @@
+import AdvancedStyle from './AdvancedStyle';
 import { Check, Footprints, Leaf, Moon, Mountain, Sparkles, Sun, Users } from 'lucide-react';
 import type { TravelStyle } from '../lib/planner';
 import { interestOptions } from '../data';
@@ -144,6 +145,7 @@ export default function StyleFields({
           />
         </label>
       </details>
+      <AdvancedStyle value={value} onChange={onChange} />
     </div>
   );
 }

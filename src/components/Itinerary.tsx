@@ -1,3 +1,4 @@
+import KnowBefore from './KnowBefore';
 import { useState } from 'react';
 import {
   ArrowLeft,
@@ -43,7 +44,7 @@ export default function Itinerary({
   onChange: (trip: Trip) => void;
   onSave: () => void;
   onBack: () => void;
-  onInfo: (kind: 'sources' | 'watch') => void;
+  onInfo: (kind: 'sources') => void;
 }) {
   const [day, setDay] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -299,7 +300,7 @@ export default function Itinerary({
                         className={`icon-button ${item.locked ? 'locked' : ''}`}
                         aria-label={`${item.locked ? 'Unlock' : 'Lock'} ${item.title}`}
                         aria-pressed={item.locked}
-                        disabled={busy || researching}
+                        disabled={busy || researching || item.fixed}
                         onClick={() => lock(item.id, !item.locked)}
                       >
                         {item.locked ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}
@@ -454,6 +455,23 @@ export default function Itinerary({
               {money(budgetTotal(trip.input), trip.input.currency)} total for {trip.input.travelers}{' '}
               {trip.input.travelers === 1 ? 'traveler' : 'travelers'}
             </p>
+            <div className="budget-row">
+              <span>
+                Planning contingency ({trip.input.contingencyPercent ?? 10}% of known costs)
+              </span>
+              <span>
+                {knownItems.length
+                  ? money(
+                      (knownSubtotal * (trip.input.contingencyPercent ?? 10)) / 100,
+                      trip.input.currency,
+                    ) + ' estimated allowance'
+                  : 'Unknown'}
+              </span>
+            </div>
+            <p className="field-note">
+              Taxes, missing meals, fixed-commitment costs and local transfers remain unknown unless
+              explicitly sourced. This allowance is a planning assumption, not a sourced price.
+            </p>
             <div className="budget-line" />
             <div className="budget-row">
               <span>
@@ -522,16 +540,6 @@ export default function Itinerary({
               </span>
               <ExternalLink size={15} />
             </a>
-            <button onClick={() => onInfo('watch')}>
-              <Sparkles size={18} />
-              <span>
-                Watch this trip
-                <small>
-                  {trip.serverOwned ? 'Opt in to useful trip updates' : 'Research this trip first'}
-                </small>
-              </span>
-              <ChevronDown size={17} />
-            </button>
           </div>
           {(trip.style.restrictions || trip.style.notes) && (
             <div className="requirements-card">
@@ -546,6 +554,7 @@ export default function Itinerary({
           )}
         </aside>
       </div>
+      <KnowBefore trip={trip} />
     </div>
   );
 }

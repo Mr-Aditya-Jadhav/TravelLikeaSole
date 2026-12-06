@@ -1978,28 +1978,6 @@ a.help-link {
   gap: 10px;
   align-items: center;
 }
-.watch-preview {
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
-  background: #eff3e8;
-  border: 1px solid #e3e9da;
-  border-radius: 8px;
-  padding: 20px;
-  margin: 24px 0;
-  color: #839b6b;
-}
-.watch-preview strong {
-  font-size: 12px;
-  font-weight: 550;
-  color: #536c43;
-}
-.watch-preview p {
-  font-size: 11px;
-  line-height: 1.9;
-  color: #93a181;
-  margin-top: 8px;
-}
 .toast {
   position: fixed;
   bottom: 27px;

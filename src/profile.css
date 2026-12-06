@@ -1,0 +1,54 @@
+.profile-manager {
+  max-width: 48rem;
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+}
+.profile-manager form {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.profile-manager label {
+  display: grid;
+  gap: 0.5rem;
+}
+.profile-manager input:not([type='checkbox']) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.profile-manager .remember-option {
+  display: flex;
+  align-items: flex-start;
+}
+.delete-data {
+  display: grid;
+  gap: 1rem;
+  border-top: 1px solid currentColor;
+  padding-top: 1rem;
+}
+.bot-check {
+  margin-top: 1rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.bot-check > div {
+  max-width: 100%;
+}
+.profile-manager a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

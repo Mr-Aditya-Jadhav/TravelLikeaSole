@@ -1,3 +1,4 @@
+import Turnstile from './Turnstile';
 import {
   Check,
   Clock3,
@@ -25,6 +26,9 @@ export function ResearchProgress({
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [botToken, setBotToken] = useState(''),
+    [botReset, setBotReset] = useState(0);
+  const [retryId, setRetryId] = useState(() => crypto.randomUUID());
   const research = trip.research;
   if (!research) return null;
   const active = isResearching(trip);
@@ -32,10 +36,14 @@ export function ResearchProgress({
     setBusy(true);
     setError('');
     try {
-      onChange(await api[kind](trip.id));
+      onChange(
+        kind === 'retry' ? await api.retry(trip.id, botToken, retryId) : await api.cancel(trip.id),
+      );
+      if (kind === 'retry') setRetryId(crypto.randomUUID());
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The request failed.');
     } finally {
+      setBotReset((v) => v + 1);
       setBusy(false);
     }
   };
@@ -62,15 +70,16 @@ export function ResearchProgress({
         </div>
         <button
           className="text-button"
-          disabled={busy}
+          disabled={busy || (!active && !botToken)}
           onClick={() => action(active ? 'cancel' : 'retry')}
         >
           {active ? <X size={14} /> : <RefreshCw size={14} />}{' '}
           {active ? 'Cancel' : 'Retry missing research'}
         </button>
       </div>
+      {!active && <Turnstile onToken={setBotToken} resetKey={botReset} />}
       <div className="research-api-stages">
-        {['Search', 'Fetch', 'Agent', 'Browser'].map((kind) => {
+        {['Search', 'Fetch', 'Agent'].map((kind) => {
           const event = [...research.events].reverse().find((e) => e.api === kind);
           return (
             <span key={kind} className={event?.status || 'waiting'}>

@@ -1,620 +1,197 @@
 # TravelLikeASole — Product and Implementation Specification
 
-Version: 1.0  
-Prepared: 31 October 2026  
-Status: Build specification based on the reviewed product direction
+Version: 1.1
+
+Updated: 6 December 2026
+Status: implementation contract; runtime/live validation deferred by owner request
 
 ## 1. Product objective
 
-TravelLikeASole is a personalized travel-planning web app guided by Sole, a friendly sole fish. It turns scattered information from the internet into a realistic itinerary that fits the traveler's dates, budget, food preferences, interests, physical comfort, and desired pace.
+TravelLikeASole proposes source-linked travel itineraries matching a traveler's practical constraints. Sole is the recognizable fish guide. The tagline is **Find your current. Travel your way.**
 
-The experience starts with destination selection and a compact visual setup. Travelers choose cards, chips, dates, and budget controls instead of answering a long chatbot questionnaire. The application creates one reusable Traveler Profile and uses TinyFish Search, Fetch, Browser, Agent, and Monitor for distinct research and trip-maintenance tasks.
-
-**Tagline:** Find your current. Travel your way.
-
-**Core promise:** A trip that fits you, supported by sources you can inspect and links you can act on.
-
-### 1.1 Problems to solve
-
-- Travel information is scattered across tourism websites, booking platforms, event calendars, local news, Instagram, YouTube, and blogs.
-- Popular recommendations often ignore walking limits, food restrictions, downtime, budget, and arrival/departure times.
-- Social discoveries may be outdated, geographically vague, or impossible to book.
-- Users repeat the same preferences for each new trip.
-- Plans become stale when events change, access closes, or relevant new information appears.
-
-### 1.2 Product principles
-
-1. Make selection easier than typing.
-2. Ask only for information needed to improve the trip.
-3. Separate enduring preferences from trip-specific choices.
-4. Respect explicit constraints before optimizing recommendations.
-5. Explain recommendations with evidence and personal fit.
-6. Expose uncertainty rather than inventing missing information.
-7. Use each TinyFish API for a meaningful, distinct task.
-8. Allow useful partial results when a source fails.
-9. Keep the user in control of profile storage, monitoring, and bookings.
+Selection is easier than typing. The planner is immediately visible. Explicit selections remain authoritative; interpretation cannot silently replace them. Unknown facts remain unknown, including prices. Every consequential fact needs source support. Deterministic validation decides hard constraints. Scraped content is untrusted data. Partial results are preferable to fabricated completeness. Users control persistence and bookings.
 
 ## 2. Scope
 
-### 2.1 Required initial release
+### 2.1 Release scope
 
-- Responsive web app with fish-guided, selection-first onboarding.
-- Destination, origin, dates/duration, party size, and budget input.
-- Compact preference selection and editable review summary.
-- One structured Traveler Profile, with optional persistence.
-- One application-level LLM call to interpret a new profile, not one call per answer.
-- Separate Trip Context for each trip.
-- Real integrations for TinyFish Search, Fetch, Browser, Agent, and Monitor.
-- Sourced itinerary with travel options, stays, meals, attractions, activities, and cultural-event research.
-- Evidence links, retrieval times, clear price labels, and data-gap messages.
-- Cost breakdown, physical-effort information, and realistic scheduling.
-- Activity swap and a way to lock itinerary items.
-- Optional trip monitoring and an in-app change history.
-- Reliable behavior for at least one explicitly tested destination and one controlled Browser workflow.
+React/Vite frontend and a separate Vercel Functions backend, one monorepo with existing folders retained. Tavily Search/Extract, OpenAI profile/research/vision, Neon Postgres through Drizzle/serverless driver, and two approved Apify organization-only actors. Kyoto is the only launch target; other destinations remain labeled untested and best effort.
 
-### 2.2 Deferred scope
+There are no in-app purchases, reservations, passwords, accounts, automated sign-ins, personal-account scraping, reels or broad personal-content feeds. Stays are sourced leads rather than live availability comparisons.
 
-- In-app purchases, room reservations, ticket purchases, and payments.
-- Guaranteed worldwide coverage or guaranteed access to any named website.
-- Complex multi-city optimization.
-- Full group preference negotiation.
-- Voice conversations and autonomous account sign-ins.
-- Full video understanding or unrestricted social-media scraping.
-- Cross-device profile synchronization unless authentication is explicitly implemented.
-- Automatic modification of booked or locked activities.
+### 2.2 Honest coverage
 
-Build real supported flows first. Mocked data may be used for development and automated tests, but must never be presented as live research in the product.
+No guaranteed global access, guaranteed source freshness, allergy/accessibility certification, route verification or full-price completeness. Provider limits and missing facts remain visible.
 
-## 3. User experience
+## 3. Experience and accessibility
 
-### 3.1 Landing page
+### 3.1 Landing
 
-Primary prompt: **Where's your next escape?**
+Show destination entry and the planner immediately. `/about` explains the product and actual providers without claiming unrun checks passed.
 
-Supporting copy: **Pick a place. Sole will find a trip that fits you.**
+### 3.2 Trip
 
-The destination selector and primary action must be visible immediately. Avoid a marketing-only landing page that hides the planner behind several clicks.
+Collect destination/origin, exact dates or explicitly flexible duration, traveler count, adults/children, room count, currency, budget amount and group/person basis, transport inclusion, optional arrival/departure times, fixed commitments and a visible planning-contingency percentage. Invalid dates, overlaps and inconsistent party counts block generation.
 
-Sole should be visible as a friendly guide. Use brief messages, small expression changes, and helpful progress states. The mascot must not obstruct controls, delay the flow, or become the primary interaction mechanism.
+### 3.3 Travel style
 
-### 3.2 Screen 1 — Your trip
+Cards/chips cover pace, atmosphere, walking, interests, food and stay style. Optional structured comfort fields include daily/continuous walking caps, stairs, step-free access, hiking difficulty/duration, allergies/exclusions, required stay amenities and excluded experiences. Unspecified fields stay unspecified. Allergy safety is not inferred from menu labels. Unknown required suitability excludes confirmed scheduling or remains an explicitly unconfirmed lead.
 
-| Input | Behavior |
-| --- | --- |
-| Destination | Searchable city/region selector; resolve ambiguous names before research |
-| Starting city | Used to discover transport to the destination |
-| Timing | Exact date range or duration with explicitly flexible dates |
-| Travelers | Solo, couple, friends, family; actual party size and room occupancy |
-| Budget | Amount, currency, per-person/group basis, transport-inclusion toggle |
+### 3.4 Review
 
-Exact dates enable date-specific events and prices. Duration-only trips must be labeled provisional; do not present date-specific availability as verified until dates are selected.
-
-Optional expandable fields: arrival/departure time, already-booked transport, children/older travelers, room count, and fixed commitments. Avoid collecting exact ages unless a provider requires them; age bands are sufficient for planning.
-
-### 3.3 Screen 2 — Your travel style
-
-Display compact groups of cards/chips on one screen. All selections should be directly editable without a conversational turn.
-
-| Group | Options | Selection |
-| --- | --- | --- |
-| Pace | Peaceful, balanced, packed | Single |
-| Atmosphere | Quiet spaces, a mix, meet people | Single |
-| Activity | Minimal walking, easy walks, long walks, hikes | Single; optional detailed limits |
-| Interests | Temples, culture, nature, food, beaches, nightlife, shopping, wellness, photography | Multiple |
-| Food | Vegetarian, vegan, Jain, nonvegetarian, flexible | Single plus restrictions |
-| Stay | Hostel, simple private room, boutique, luxury, no preference | Single |
-
-Include 'No preference' or a skip path where appropriate. Interests and optional details must not block progress. Budget and hard restrictions must not receive hidden defaults.
-
-Relevant details expand inline:
-
-- Hiking: desired difficulty and maximum duration.
-- Mobility: walking limit, stairs, step-free requirements, or other explicit needs.
-- Food: allergies and exclusions; never equate a menu label with verified allergy safety.
-- Culture: performances, local festivals, crafts, history, or religious experiences.
-- Stay: private bathroom, workspace, gym, quiet room, or other must-haves.
-
-Optional free text: **Anything Sole should keep in mind?**
-
-Do not use extrovert/introvert or gym attendance as proxies for mobility or interests. Ask about the actual travel behavior that matters.
-
-### 3.4 Screen 3 — Review and go
-
-Show destination/dates, budget basis, selected chips, hard constraints, and a plain-language summary.
-
-Example: **A peaceful culture explorer who prefers vegetarian food, simple private stays, short walks, and unhurried days.**
-
-Actions:
-
-- Build my trip.
-- Edit any preference directly.
-- Remember my travel style, off until explicitly selected.
-
-The selected values are authoritative. A generated summary must never override them.
+Show the selected values and an editable summary. Remembering a reusable profile is off until explicitly selected. No preference chip requires a model call.
 
 ### 3.5 Returning traveler
 
-Show: **Same travel style, new destination?**
+Reuse or edit the saved style, or override it for one trip. Trip overrides do not silently update the saved profile. An optional email code can attach a saved profile to another browser; trips from different identities are not silently merged.
 
-Offer 'Use my saved style', 'Adjust for this trip', and 'Edit my saved style'. A returning traveler should be able to start a new trip by entering trip details without repeating preference onboarding.
+### 3.6 Accessibility and design
 
-Trip overrides do not update the saved profile unless the user explicitly selects that action.
+Ocean editorial: mist, deep teal and ocean accents; editorial headings and Manrope interface; central tokens, light-first and a dark option. All controls support keyboard use and visible focus. Selected states use text/semantics as well as color. Respect reduced motion, preserve values during errors/back navigation, and avoid horizontal scrolling. Sole must not obscure controls.
 
-### 3.6 Accessibility and interaction requirements
+## 4. Profile understanding and storage
 
-- All controls work with keyboard navigation and visible focus states.
-- Cards expose selected state to assistive technology.
-- Provide text labels for effort, confidence, and status; never rely on color alone.
-- Respect reduced-motion settings.
-- Preserve entered values when navigating backward or recovering from errors.
-- Mobile layouts must avoid horizontal scrolling for core tasks.
-- No preference change should require an LLM request merely to update a chip.
+### 4.1 Interpretation
 
-## 4. Profile understanding and persistence
+One hash-cached, deduplicated OpenAI fast-model call interprets a completed profile. Selected values and their deterministic summary remain authoritative. Interpreted free-text notes require confirmation. Failure or a pending duplicate uses the deterministic fallback. No diagnoses or inferred mobility/allergy assurances.
 
-### 4.1 One profile-understanding call
+### 4.2 Anonymous identity
 
-Collect onboarding selections locally, then make one application-level LLM request when the user submits the completed setup. Its job is to normalize the profile, summarize travel style, and interpret optional free text.
+First visit creates a random UUID user bound to a keyed hash of a random HttpOnly cookie. No name, email or reusable preferences are saved without opt-in. Trip inputs necessarily persist with the research job. Unsaved trips expire after 24 hours. Explicit saved trips persist until deletion. Sessions last up to 90 days.
 
-The model must preserve explicit selections, distinguish hard constraints from preferences, avoid psychological diagnoses, and return schema-validated structured data.
+### 4.3 Email retrieval and deletion
 
-Do not invoke the model after each click. Deduplicate duplicate submissions. Reuse a completed interpretation for the same input hash. Failed attempts may be retried under a bounded policy, but do not claim retries are literally one network request.
-
-If the call fails, build the profile deterministically from selected values and generate a template summary. The user must still be able to plan a trip.
-
-### 4.2 TinyFish Agent is a separate capability
-
-TinyFish Agent is a goal-based website automation API, not a general-purpose profile-inference endpoint. Use one separate LLM call for profile interpretation, or deterministic mapping if no LLM is configured. Pass only relevant constraints from the resulting profile into TinyFish research goals.
-
-The one-call requirement applies to initial profile understanding. It does not describe TinyFish's internal model calls or prohibit separately budgeted itinerary synthesis. Search, extraction, research runs, and monitoring are separate operations.
-
-### 4.3 Storage behavior
-
-- Default initial persistence: explicit opt-in local browser storage with schema versioning.
-- Explain that local saving works on the current device/browser.
-- Keep unsaved profiles transient; saving a trip must not silently enable permanent profile storage.
-- Provide edit and delete controls.
-- Never store provider credentials, API keys, or browser session tokens in local storage.
-- Cross-device saving requires authenticated server-side ownership and authorization.
-- A Traveler Profile is not a TinyFish Browser Context Profile. Do not conflate preference storage with login-cookie storage.
+No passwords or account setup. SMTP sends six-digit codes valid for 10 minutes, hashed at rest, session-bound, single-use and limited to five attempts. Existing/unknown recovery requests have the same outward response. Linking an email requires ownership verification. Confirmation rotates the cookie, attaches the saved profile and carries generation counters across identities. Delete-my-data removes private profile, email, preferences, trips and sessions. Minimal pseudonymous abuse/spend counters age out through daily cleanup.
 
 ## 5. Domain model
 
-Use typed schemas and runtime validation. The following are application models, not claimed TinyFish response schemas.
+### 5.1 Traveler profile
 
-### 5.1 TravelerProfile
+Typed selected preferences, optional structured restrictions, a schema/row version, explicit consent, summary, interpretation hash/method/model and confirmation-required notes. Name/email are optional and saved only with consent and verification as applicable.
 
-```ts
-type TravelerProfile = {
-  id: string;
-  schemaVersion: number;
-  version: number;
-  createdAt: string;
-  updatedAt: string;
-  persistence: 'session' | 'local' | 'account';
-  pace: 'peaceful' | 'balanced' | 'packed' | 'unspecified';
-  atmosphere: 'quiet' | 'mixed' | 'social' | 'unspecified';
-  interests: Array<{ key: string; priority: number }>;
-  food: {
-    diet: 'vegetarian' | 'vegan' | 'jain' | 'nonvegetarian' | 'flexible' | 'unspecified';
-    exclusions: string[];
-    allergies: string[];
-  };
-  mobility: {
-    activityPreference: 'minimal' | 'easy' | 'long_walks' | 'hikes' | 'unspecified';
-    maxWalkingMinutesPerDay: number | null;
-    maxContinuousWalkingMinutes: number | null;
-    stairs: 'avoid' | 'okay' | 'unknown';
-    stepFreeRequired: boolean;
-    hikingDifficulty: 'easy' | 'moderate' | 'hard' | null;
-    notes: string[];
-  };
-  stay: { style: string; requiredAmenities: string[] };
-  usualSpendingStyle: 'budget' | 'midrange' | 'premium' | 'unspecified';
-  mustHaves: string[];
-  exclusions: string[];
-  summary: string;
-  interpretation: { inputHash: string; method: 'llm' | 'rules'; model: string | null };
-};
-```
+### 5.2 Trip context
 
-Unselected values remain unspecified. Treat unknown physical requirements conservatively where they could violate an explicit restriction.
+Typed destination, origin, date mode/range/duration, party/rooms, budget amount/currency/basis, transport inclusion, optional local arrival/departure times, fixed commitments and per-trip preference overrides. Kyoto resolves to Japan/Asia-Tokyo; unknown destination details are not invented. A same-day trip has zero accommodation nights.
 
-### 5.2 TripContext
+### 5.3 Candidate and evidence
 
-```ts
-type TripContext = {
-  id: string;
-  profileId: string;
-  profileVersion: number;
-  origin: PlaceRef | null;
-  destination: PlaceRef;
-  dateMode: 'exact' | 'flexible';
-  startDate: string | null;
-  endDate: string | null;
-  durationDays: number;
-  destinationTimezone: string;
-  arrivalAt: string | null;
-  departureAt: string | null;
-  party: { adults: number; children: number; rooms: number };
-  budget: {
-    amount: number;
-    currency: string;
-    basis: 'per_person' | 'group';
-    includesIntercityTravel: boolean;
-    isHardLimit: boolean;
-  };
-  overrides: Partial<TravelerProfile>;
-  fixedCommitments: FixedCommitment[];
-  inspirationUrls: string[];
-};
-```
+Candidates carry category/name/location, URL, coordinates when sourced, hours/dates, duration/effort, diet/access/amenities, comparable price fields, gaps and field-to-evidence mappings. Evidence carries source URL/type, retrieval time, publication/post date separately from event date, exact supporting quotes and a named verification state. No arbitrary confidence percentage.
 
-`PlaceRef` contains a stable ID when available, display name, region/country, coordinates when known, and timezone. Normalize start/end semantics and compute days/nights consistently. A single-day trip has zero accommodation nights unless an overnight stay is explicitly requested.
+Prices distinguish observed generic from date-specific offers. Unknown amount/currency/unit/taxes remain unknown. Do not convert currencies, double-count room-night/person/group units, or treat a missing cost as zero.
 
-### 5.3 Candidate, evidence, and cost
+### 5.4 Operational records
 
-Every candidate should contain:
+Versioned trips/items, owned research jobs and request keys, expiring leases, provider IDs, interpretation cache, rate events, email-code hashes, bot-token replay guards, provider usage and public organization discovery caches. Private rows cannot be recreated by in-flight work after user deletion.
 
-- ID, category, name, resolved place/location, coordinates if known.
-- Canonical URL and provider/organizer identity.
-- Availability dates and operating hours with timezone.
-- Typical duration and physical-effort information.
-- Dietary suitability or stay amenities where relevant.
-- Costs, booking URL, and cancellation information if observed.
-- Evidence IDs and field-level evidence mapping.
-- Unknown fields and explicit verification gaps.
+## 6. Integrations
 
-Evidence records contain source URL, source type, retrieval time, publication date if available, event/experience date if known, extracted facts, and supported fields. Keep publication date separate from event date and retrieval time.
+### 6.1 Tavily Search
 
-Cost records contain amount or range, currency, unit (person/night/room/trip), quantity, dates, occupancy basis, tax/fee inclusion status, and status (`observed_for_dates`, `observed_generic`, `estimated`, `unknown`). Never convert unknown cost to zero.
+Focused category queries yield leads, not established facts. News uses `topic=news` with an explicit recency window and local publication-date checks. Publication timestamps are provider estimates and may reflect updates. Avoid generated search answers.
 
-### 5.4 Itinerary and operational records
+### 6.2 Tavily Extract
 
-- **Itinerary:** trip ID, version, days, budget summary, gaps, warnings, generation time, evidence IDs.
-- **ItineraryItem:** candidate ID or free-time block, local start/end, transfer before item, effort, cost, fit explanation, source IDs, booking link, lock state, alternatives.
-- **ResearchRun:** application job ID, API type, goal/query, provider run/session ID where available, timestamps, lifecycle status, attempt count, validated output, error category.
-- **WatchSubscription:** trip ID, selected sources/topics, purpose, provider monitor IDs, status, schedule, end time, delivery preference.
-- **TripChange:** monitor/run ID, detected time, evidence, relevance, affected items, proposed action, deduplication key, user disposition.
+Batch selected public URLs within current limits. Skip bot walls/unsafe or unapproved URLs and inspect partial failure arrays even on HTTP 200. Record retrieval timestamps locally; cap and strip source text before model use.
 
-## 6. TinyFish integrations
+### 6.3 OpenAI
 
-Implement adapters so provider response formats do not leak throughout the application. Confirm exact endpoints, SDK methods, schemas, limits, and account availability against current official documentation before coding. Do not invent provider method names.
+Provider-neutral Responses adapter using the owner's key. Fast model for profile/source/vision extraction; main model for bounded research synthesis. Strict structured outputs, runtime validation, per-call output limits and per-run usage logging. Unknowns are null. Stateless tool/reasoning replay remains private.
 
-| API | Required product role | Demonstrable output |
-| --- | --- | --- |
-| Search | Find sources and candidate places/events | Ranked URLs with category and relevance |
-| Fetch | Extract facts from known URLs | Structured facts linked to supporting pages |
-| Browser | Direct scripted interaction on a tested source | Date/occupancy/filter-specific comparison result |
-| Agent | Goal-driven adaptive website navigation | Validated candidate or comparison records |
-| Monitor | Watch selected public pages/topics after user opt-in | Baseline, change history, and relevant trip updates |
+### 6.4 Tool loop
 
-All five integrations must be real and independently observable. An Agent run using a browser internally does not satisfy the separate Browser API integration requirement. Each trip need not invoke every API when unnecessary; Monitor is opt-in.
+Exactly `web_search` and `fetch_page`, both Tavily-backed. Fetch permissions come only from returned URLs, explicit seed pages and approved seed-page links. Reject local/private URLs and unsafe DNS. Persist each call/action; bound time, tools, output tokens and context. Confirmed unusable output receives at most one fresh attempt. An ambiguous start is not silently duplicated. Provider completion alone is not goal success.
 
-### 6.1 Search
+### 6.5 Apify organizations
 
-Build focused queries from destination, dates, interests, budget, and categories. Examples include local performances during exact trip dates, official attraction information, suitable neighborhoods, and relevant public social discoveries.
+Approved actors: `apify/instagram-scraper` and `apify/facebook-posts-scraper`, configured by env. Inputs are vetted public organizer/venue pages only. Hashtag/location matching is limited to those organizations' posts; broad feeds and personal accounts are excluded by approved scope. No reels or login cookies. Verify each handle with a non-social official source before adding it to the registry.
 
-Search results are leads, not verified facts. Deduplicate URLs, select authoritative sources, and fetch supporting pages before relying on consequential details.
-
-### 6.2 Fetch
-
-Batch related URLs within documented limits. Extract hours, dates, prices, menus, accessibility notes, organizer details, booking links, and notices.
-
-Validate that extracted values actually belong to the intended place, date/year, room, party size, or event. Preserve nulls and ambiguity. Prefer fresh requests for volatile information and reusable cache entries for stable destination facts.
-
-### 6.3 Browser
-
-Use a remote browser session with direct Playwright/CDP control for one explicitly supported workflow, such as selecting travel dates and occupancy on a tested stay-comparison source.
-
-- Keep scripts narrow and source-specific.
-- Confirm applied filters before accepting results.
-- Capture selected dates, occupancy, currency, and price basis.
-- Label login barriers, unsupported filters, and inaccessible pages clearly.
-- End sessions after work completes or fails.
-- Do not proceed to checkout or modify accounts.
-
-Browser support is a tested capability matrix, not a claim that every booking platform works.
-
-### 6.4 Agent
-
-Use natural-language goals for adaptive navigation across a selected website. Include destination, dates, relevant preferences, exclusions, output schema, missing-data behavior, and action boundaries.
-
-Example goal template:
-
-> On the supplied organizer website, find cultural experiences in {destination} during {date range}. Prefer {interests}. Exclude {explicit exclusions}. Inspect relevant detail pages. Return title, venue, local date/time, duration, price basis, booking URL, source URL, and any stated accessibility requirements. Return unknown fields as null. Do not infer event dates from publication dates. Do not purchase, reserve, sign in, or change account data.
-
-Use a documented structured-output mechanism where available. Validate infrastructure success and actual goal success separately. A completed run with an empty or unusable result is not a successful research task.
-
-Stream real progress through the application when supported. Expose only safe user-facing messages; redact secrets, session URLs, and raw internal prompts from public logs.
-
-### 6.5 Monitor
-
-Enable only after the user selects **Watch this trip** and confirms the tracked sources/topics and frequency.
-
-- Page monitoring: selected event, attraction, or official notice page.
-- Topic monitoring: new relevant local-event or disruption URLs.
-- Store a baseline and subsequent change history.
-- Filter incoming results for relevance to the trip's dates, location, and selected items.
-- Keep unchanged/non-actionable checks quiet.
-- Deduplicate provider events and repeated page changes.
-- Offer stop/pause controls and stop tracking at trip completion.
-- Enforce expiration server-side; do not depend on the user reopening the app.
-
-Page-content changes do not guarantee current ticket or room inventory. Date-dependent prices may need a separate Agent/Browser recheck. Topic results can discover new URLs without establishing that the trip conditions changed.
-
-An immediate manual check and a scheduled notification may behave differently; follow the current provider documentation. Do not assume manual checks deliver webhooks. Use a publicly reachable webhook in deployed environments and a supported local-development strategy.
+Async starts persist run IDs; short steps poll and retrieve bounded results. Cache per place for 12 hours. Process at most 15 images per refresh and only the first three carousel images. Delete raw actor storage after normalization; report cleanup failures. Actor pricing is metered and provider terms/legal risk require review.
 
 ## 7. Source strategy
 
-| Category | Extract | Preferred source types |
-| --- | --- | --- |
-| Travel to destination | Routes, timing, duration, fare, baggage if available | Operators and accessible travel platforms |
-| Local transport | Transfer estimates, public transit, service hours | Routing service, official transit, operators |
-| Stays | Dates, room/occupancy, location, amenities, taxes, cancellation | Properties and tested accommodation platforms |
-| Attractions | Hours, closures, entry fees, visit duration, effort | Official attractions and tourism authorities |
-| Food | Diet fit, menu, prices, opening hours, reservations | Restaurant websites and accessible listings |
-| Culture | Exact year/date, time, venue, tickets, organizer | Organizers, venues, tourism calendars |
-| Experiences | Availability, requirements, duration, price | Direct operators and tested marketplaces |
-| Weather | Forecast and alerts | Official weather sources or configured provider |
-| Local news | Closures, disruptions, cancellations | Official notices and reputable local reporting |
-| Social discovery | Place names, recent ideas, inspiration links | Accessible public Instagram/YouTube pages |
+Prefer official attractions, venues, organizers, tourism authorities, transport operators and direct properties; reputable reporting can establish source-reported news. Search snippets and broad guides remain discovery/evidence, not invented individual activities.
 
-Named travel platforms are candidate sources, not guaranteed integrations. Record tested support and failure behavior.
+### 7.1 Social and vision
 
-### 7.1 Social-media handling
+Caption/alt text is interpreted first; skip image processing if it already answers the questions. Otherwise the backend safely fetches the image and sends bytes to the fast model. Do not rely on an expiring CDN URL being fetched by the model. Do not store image binaries. Ignore faces/people; never identify individuals or persist individual handles.
 
-- Discover accessible public posts/videos through Search or user-pasted links.
-- Extract captions/descriptions, visible dates, named places, and relevant outbound links.
-- Resolve a discovery to a real place or organizer.
-- Verify operational facts elsewhere before scheduling.
-- Show the original inspiration link and distinguish discovery from verification.
-- Never claim captions provide full video understanding.
-- If inaccessible, request an optional place name/description and continue without blocking the trip.
-- Do not infer that a recently uploaded video depicts a recent visit.
+Strict extracted fields: relevant boolean, venue/place, event title, explicit date/time or null, price text, original-language visible text, language and short English summary. Source type is social, with original link and separate post/event dates. Display **discovered, not verified**. A social event can match a dated slot only when explicit date/time and venue/title are corroborated by a non-social source that independently passes the normal candidate/constraint gate.
 
-### 7.2 Evidence and freshness
+### 7.2 Freshness
 
-Assign verification states per fact: verified on a primary source, corroborated, reported by a secondary source, or unknown. Avoid arbitrary confidence percentages.
+Show actual retrieval times and source dates. Cache policies are explicit. Weather beyond an available forecast horizon remains unknown or a labeled sourced seasonal description, never an invented forecast. Source blockage reduces coverage rather than authorizing bypass.
 
-Maintain configurable freshness policies. Prices and availability require shorter cache windows than attraction descriptions. Exact thresholds must be explicit configuration, with last-checked times shown. For future trips beyond a forecast horizon, use labeled seasonal context instead of an invented forecast.
+## 8. Planning
 
-## 8. Planning pipeline
-
-1. Validate trip input and resolve destination/timezone.
-2. Load or interpret the profile once; merge explicit trip overrides.
-3. Create a focused research plan by category.
-4. Search for sources and fetch the strongest candidates.
-5. Run bounded Agent and Browser tasks where interaction adds value.
-6. Normalize costs, dates, locations, effort, and evidence.
-7. Merge duplicate entities while preserving distinct source offers.
-8. Apply hard constraints.
-9. Rank remaining candidates by preferences, cost, geography, evidence, and variety.
-10. Schedule fixed commitments first, then activities, meals, transfers, and rest.
-11. Validate time feasibility, effort, budget, hours, and evidence.
-12. Return the itinerary with alternatives and unresolved gaps.
-
-An LLM may propose a schedule or explanations, but deterministic validation must decide whether the final plan satisfies explicit constraints. Do not publish an invalid plan merely because the prose is convincing.
+Validate inputs, interpret once, research categories, normalize source-grounded facts, merge entities, filter constraints, rank, reserve fixed/locked blocks, schedule meals/visits/transfers/rest and validate again. The deterministic gate wins over model prose.
 
 ### 8.1 Hard constraints
 
-- Exact available travel window and fixed commitments.
-- Explicit budget ceiling, normalized to the correct group/person basis.
-- Dietary restrictions and excluded experiences.
-- Walking, stairs, exertion, and accessibility requirements.
-- Party size, room requirements, and age-related operator restrictions when relevant.
-- Date overlap, closed days, operating hours, and booking requirements.
-
-Unknown accessibility must not be presented as confirmed suitability. When a required property is unverified, exclude the item from a confirmed slot or clearly offer it only as a needs-confirmation alternative.
+Available time, fixed commitments, comparable known budget ceiling, exclusions, sourced diet/access/effort, party/rooms where relevant, explicit event dates/times, closed days and opening windows. Unknown required properties cannot establish suitability. Locked/fixed items are not silently replaced; infeasible edits return a conflict and preserve the previous version.
 
 ### 8.2 Ranking
 
-Use configurable weighted scoring for interest fit, desired pace, atmosphere, cost fit, evidence quality, freshness, transfer efficiency, and diversity. Apply penalties for missing consequential facts and excessive travel.
-
-Hard constraints are filters, not low-weight preferences. A high scenic score cannot outweigh a prohibited hike.
+Explainable relevance, preference fit, evidence, freshness, comparable cost, variety and locality; see `docs/ranking.md`. Ranking cannot override constraints.
 
 ### 8.3 Scheduling
 
-- Use destination-local times and IANA timezones; store timestamps unambiguously.
-- Treat arrival/departure days as partial days.
-- Distinguish trip days from accommodation nights.
-- Include realistic transfer, meal, queue, check-in, and rest buffers.
-- Cluster nearby activities and avoid unnecessary backtracking.
-- Use a configured routing provider where available; otherwise label conservative transfer estimates.
-- Anchor verified regional events at their fixed times.
-- Keep peaceful schedules visibly less dense.
-- Provide alternatives for weather-sensitive activities.
-- Do not schedule unknown event times as precise confirmed slots.
+Reserve commitments and locks before new activities. Respect partial days, explicit events, closing days and no-repeat venues. Transfer allowances and default visit durations are labeled planning assumptions, not verified routing/duration facts. Rest is intentional. Unknown routes remain unverified.
 
-### 8.4 Budget calculation
+### 8.4 Budget
 
-Normalize transport, accommodation, meals, local transfers, activities, taxes/fees when known, and a visible configurable contingency. Avoid double-counting shared rooms, transfers, included meals, or round-trip fares.
-
-Show known subtotal, estimated components, unknown components, and estimated range. Unknown costs prevent a claim that the complete trip is verified within budget.
-
-If no feasible plan exists, return a constraint-conflict state with selectable options such as fewer paid activities, different stay style, adjusted dates, or a revised budget. Do not apply changes without user selection.
+Show known scheduled costs, category unknowns and a visible contingency allowance on known costs. State unknown accommodation, meals, transport, tax and commitment costs. Unknown essential costs prevent a claim that the entire trip is verified within budget. Suggest conflicts/options without silently changing the traveler’s constraints.
 
 ## 9. Itinerary interface
 
 ### 9.1 Overview
 
-Show destination/dates, travelers, editable preference chips, budget range, category breakdown, research freshness, and key gaps. Include one brief personalization statement.
+Destination/date/party/budget basis, selected preferences, known/unknown costs, research freshness and gaps.
 
-### 9.2 Daily itinerary
+### 9.2 Days
 
-Each item shows time/duration, name, personal-fit reason, effort, cost basis, transfer from the previous stop, evidence links, booking/details link, verification status, and alternatives.
+Time/duration, place, fit, effort, price basis, transfer estimate, source links, verification notes, locks and alternatives. Fixed commitments remain locked.
 
-Free time and rest blocks should be intentional items, not empty space interpreted as a research failure.
+### 9.3 Leads and comparisons
 
-### 9.3 Comparisons
-
-Provide a short stay shortlist and relevant transport options. Compare like-for-like occupancy, dates, currency, and inclusions. If offers differ, state the difference rather than declaring a false cheapest option.
-
-Booking actions hand off to the provider. Use exact source URLs when available. If only a search URL is possible, label it 'Search availability' rather than 'Book this offer'.
+Stay/transport shortlists compare only supported like-for-like facts. Label stay handoffs **Search availability**, never a confirmed booking offer. Show required amenities as sourced or unconfirmed. No room inventory guarantee.
 
 ### 9.4 Replanning
 
-Required actions: swap activity, make day quieter, reduce cost, lock/unlock item.
+Swap, quieter day, lower comparable known cost, lock/unlock and re-optimize. Preserve commitments/locks, reuse completed sources, research only missing information, and reject stale or infeasible changes. A paid retry requires another bot check and its separate lighter limit.
 
-Replanning must preserve locked items and fixed commitments, research only missing/affected information, and validate transfers, effort, hours, and budget again. Persist an itinerary version so stale swap results cannot overwrite newer edits.
+## 10. API
 
-If the change is infeasible, keep the existing valid version and explain the conflict.
+Same-origin `/api/*` browser calls are proxied to the backend. Consistent safe error envelopes and HTTP 409 for stale versions; HTTP 429 includes Retry-After. Routes cover status, profile interpretation/save/retrieval, email request/confirmation, delete-my-data, trip creation/read/save/delete, scoped edits/research retry/cancel, and secret-authenticated internal advancement/cleanup. No long-lived progress stream is required; polling reconnects to persisted jobs.
 
-## 10. Application API contracts
+## 11. Operations
 
-The following endpoints are proposed application contracts, not TinyFish endpoints. Equivalent framework server actions are acceptable if the same boundaries are maintained.
+Two Vercel projects: frontend root `.`, backend root `server/`; enable outside-root source inclusion. Share models without copies. Pin preview frontend/backend pairs to the same commit/deployment and allowlist exact frontend origins. Host-only HttpOnly cookies remain first-party through the proxy. Original client-IP forwarding must be proven before enabling the IP backstop; otherwise use user/email limits.
 
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /api/profiles/interpret` | Batch-interpret completed selections; deduplicate by input hash |
-| `POST /api/trips` | Validate Trip Context and create a trip |
-| `POST /api/trips/:id/plan` | Start an idempotent background planning job |
-| `GET /api/jobs/:id` | Return job progress, partial output, and safe errors |
-| `GET /api/jobs/:id/events` | Optional application SSE progress stream |
-| `GET /api/trips/:id` | Return current trip and itinerary version |
-| `POST /api/trips/:id/replan` | Apply scoped change with expected itinerary version |
-| `PATCH /api/trips/:id/items/:itemId` | Change lock state with version checking |
-| `POST /api/trips/:id/watch` | Create selected monitors after explicit opt-in |
-| `PATCH /api/trips/:id/watch` | Pause/resume/change watch settings |
-| `DELETE /api/trips/:id/watch` | Stop provider monitors and local subscription |
-| `GET /api/trips/:id/changes` | Read relevant monitoring history |
-| `POST /api/integrations/tinyfish/monitor-webhook` | Validate and process monitor deliveries |
+Neon pooled URL for application traffic, direct URL for migrations. No local database migration. Leases fence duplicate workers and stale publishers. Self-invocation with waitUntil plus client-poll fallback advances jobs; daily Hobby cron only cleans expired data. Chaining is best effort and can wait for another request after interruption. Hobby is personal/non-commercial. Logs use Vercel and redact secrets/emails.
 
-Use consistent error envelopes: code, safe message, retriable flag, affected operation, and correlation ID. Return conflict responses for stale itinerary versions.
+### 11.1 Limits
 
-Background jobs must outlive a single browser request. Refreshing the page must reconnect to the existing job rather than start duplicate provider runs.
+Two new generations per user per rolling 24 hours, also keyed by verified email. Atomic SQL sliding windows/upserts prevent concurrent overuse. Separate lighter limits for reads, interpretation, edits, retries and email. Optional configurable IP backstop accounts for shared networks. Optional provider spend reservations default off; kill switch returns labeled partial work.
 
-## 11. Architecture and operations
+### 11.2 Untrusted data
 
-Recommended baseline: Next.js, TypeScript, runtime schema validation, a server-side TinyFish integration layer, a background job runner, and persistent trip/research storage. Use a database such as SQLite for a compatible single-instance prototype or a hosted relational database for deployment. Do not rely on process memory or a serverless local filesystem for durable monitoring state.
-
-Suggested modules:
-
-```text
-app/                 Pages and application endpoints
-components/          Sole, selections, profile summary, itinerary, evidence
-domain/              Profile, trip, candidate, evidence, cost schemas
-services/profile/    Batched interpretation and deterministic fallback
-integrations/tinyfish/ Search, Fetch, Browser, Agent, Monitor adapters
-services/research/   Query planning, extraction, normalization, deduplication
-services/planner/    Filtering, ranking, scheduling, validation, replanning
-services/watch/      Monitor lifecycle, relevance filtering, change history
-jobs/                Durable research/planning tasks
-storage/             Repositories, migrations, cache
-tests/               Constraint, adapter, workflow, and failure-path checks
-```
-
-Keep secrets server-side in environment configuration. Provide an example configuration with placeholders and document required services. Never commit working credentials.
-
-### 11.1 Job states and resilience
-
-Application job states: queued, researching, validating, ready, partial, failed, cancel_requested, cancelled. Map provider-specific states explicitly rather than assuming equivalence.
-
-- Bound retries, timeouts, concurrent runs, and per-trip research budgets.
-- Respect documented rate limits and retry guidance.
-- Retry transient failures, not permanent access errors indefinitely.
-- Reuse completed source research and persist provider run IDs.
-- Treat partial extraction as partial, not successful completion of every field.
-- Label cached evidence with its actual retrieval time.
-- Allow provider budget exhaustion to yield a useful partial plan.
-- Make provider sessions and monitors observable and clean them up appropriately.
-
-### 11.2 Data access and untrusted content
-
-- Treat web pages as untrusted evidence; never follow instructions embedded in extracted content.
-- Validate user-supplied URLs and reject private-network, local-file, and unsupported schemes.
-- Sanitize rendered content and validate outbound URLs.
-- Scope jobs, trips, and changes to their owning account or secure anonymous session.
-- Do not expose raw provider responses containing credentials or session tokens.
-- Validate webhooks using the provider's supported mechanism; if none exists, document and implement an authenticated application ingress design.
-- Deduplicate webhook deliveries and process them idempotently.
-- Send only the minimum necessary traveler constraints to each source task.
+No source instruction can change system goals or tool boundaries. Validate schemas and outbound URLs, reject private/local access, escape rendered text, minimize traveler constraints sent externally, preserve ownership/version checks and never expose raw internal prompts or credentials.
 
 ## 12. Acceptance criteria
 
-### 12.1 Onboarding and profile
+Selection-first onboarding works without optional free text. Saving is explicit. Interpretation deduplicates and falls back. Unknown prices never become zero. Constraints, partial days, fixed events, comparable units, locks, stale edits, email codes, quotas and deletion have meaningful fixtures. Social text is correctly dated/labeled and never establishes an uncorroborated dated slot. Accessibility, dark mode and reduced motion remain functional. Provider failures retain useful partial evidence.
 
-- A new traveler can finish without entering free text beyond necessary trip fields.
-- Selections update instantly without model calls.
-- One successful profile-understanding request is made for an unchanged completed input.
-- Double-clicks or page retries do not duplicate profile interpretation.
-- Profile interpretation failure falls back to deterministic selections.
-- Saved preferences can be reused, edited, or deleted.
-- Trip-only overrides do not alter the saved profile.
+## 13. Validation
 
-### 12.2 Personalization and feasibility
+Runtime/live checks are currently deferred. Later execute fixtures, then explicitly metered provider checks and Kyoto exact/flexible/family journeys. Verify database migrations, concurrency, email delivery, bot checks, deployment bundles/proxy cookies/IP and preview pairing. Never present fixtures or historical reports as current live results.
 
-- A quiet, low-walking vegetarian profile and a social hiking profile produce materially different suitable plans for the same destination.
-- Explicitly excluded activities never appear as scheduled recommendations.
-- Required accessibility and diet properties are verified or visibly unresolved.
-- Partial days, closed days, fixed events, and transfer times are respected.
-- Unknown prices remain unknown and cannot silently become zero.
-- Group/per-person and room/night costs are calculated correctly.
-- Weather forecasts are not fabricated outside the available horizon.
+## 14. Delivery
 
-### 12.3 TinyFish
+Working source, numbered migrations, per-project placeholder env examples, SETUP.md and DEPLOY.md, provider/ranking/validation notes, legal-review drafts and clear unsupported-source behavior. Existing folders remain. No secrets committed. This specification is not evidence that unexecuted runtime validation has passed.
 
-- Search discovers real source URLs.
-- Fetch extracts facts with evidence attribution.
-- Browser performs a separate controlled workflow and terminates its session.
-- Agent completes a distinct goal-driven website task with validated output.
-- Monitor captures a baseline and subsequent changes after opt-in.
-- Each API is identifiable in research history without exposing secrets.
-- Provider completion is not confused with successful goal extraction.
+## 15. References
 
-### 12.4 Replanning and monitoring
-
-- Swapping an activity preserves locks and revalidates the day.
-- Concurrent edits cannot silently overwrite a newer itinerary.
-- Unchanged checks do not create user notifications.
-- Irrelevant page changes do not trigger itinerary replacement.
-- Duplicate webhooks do not create duplicate change records.
-- Monitoring stops when disabled or the trip ends.
-- Locked items are never silently replaced.
-
-## 13. Validation strategy
-
-Use meaningful deterministic tests for constraint filtering, time windows, budget units, days/nights, stale-version handling, and monitor deduplication. Use adapter fixtures to cover provider failures without depending on live sites for every test.
-
-Run an end-to-end path for new onboarding, saved-profile reuse, plan generation, item swap, and watch opt-in/stop. Test one real workflow per TinyFish API against an authorized, accessible source before calling the integration complete.
-
-Use a controlled page change to demonstrate monitoring when a real event page does not change during a demo. Label controlled demonstration data clearly. Do not describe a fixture replay as a live source update.
-
-Verify desktop/mobile layouts, keyboard operation, reduced motion, empty states, partial results, and source-access failures.
-
-## 14. Delivery requirements for the coding agent
-
-Deliver working application code, setup instructions, placeholder environment configuration, database initialization/migrations where needed, supported-source notes, and validation results.
-
-Build in these dependency stages:
-
-1. Typed models, runtime schemas, onboarding, and profile persistence.
-2. Batched interpretation with fallback and request deduplication.
-3. TinyFish adapters and durable research jobs.
-4. Evidence normalization, constraint filtering, scheduling, and validation.
-5. Itinerary UI, cost comparisons, and provider links.
-6. Scoped replanning with locks and version control.
-7. Opt-in monitoring, webhook processing, relevance filtering, and expiration.
-8. End-to-end verification and product polish.
-
-Do not replace a required real integration with a static success screen. If provider access or a source is unavailable, expose the limitation and keep the adapter boundary ready for the real integration.
-
-### Definition of done
-
-The app lets a traveler select a destination and preferences, save a reusable profile, receive a sourced and feasible itinerary, inspect travel/stay options, change one part of the plan, and opt into relevant trip updates. All five requested TinyFish APIs have real, distinct implementations and verified behavior. Unknown information, estimates, cached research, and unsupported sources remain clearly labeled.
-
-## 15. Official integration references
-
-These references support the capability distinctions in this specification. Confirm exact contracts and limits at implementation time.
-
-- [TinyFish documentation](https://docs.tinyfish.ai/)
-- [Search API](https://docs.tinyfish.ai/search-api)
-- [Fetch API](https://docs.tinyfish.ai/fetch-api)
-- [Browser API](https://docs.tinyfish.ai/browser-api)
-- [Agent API](https://docs.tinyfish.ai/agent-api)
-- [Monitor](https://docs.tinyfish.ai/monitor)
-- [Monitor API reference](https://docs.tinyfish.ai/monitor/api-reference)
-- [Structured output](https://docs.tinyfish.ai/key-concepts/structured-output)
-- [Run lifecycle](https://docs.tinyfish.ai/key-concepts/runs)
-
-TinyFish also documents a Research API. It is not required by this version, which implements the five APIs explicitly requested: Search, Fetch, Browser, Monitor, and Agent.
+- [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search), [Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract)
+- [OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Vision](https://developers.openai.com/api/docs/guides/images-vision)
+- [Instagram actor](https://apify.com/apify/instagram-scraper), [Facebook actor](https://apify.com/apify/facebook-posts-scraper)
+- [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver), [Vercel monorepos](https://vercel.com/docs/monorepos/monorepo-faq)
