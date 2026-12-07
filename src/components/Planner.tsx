@@ -1,3 +1,5 @@
+import AdvancedTrip from './AdvancedTrip';
+import Turnstile from './Turnstile';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -40,12 +42,14 @@ export default function Planner({
   hasSavedStyle: boolean;
   onClose: () => void;
   onComplete: (trip: Trip) => void;
-  onSaveStyle: (style: TravelStyle) => void;
+  onSaveStyle: (style: TravelStyle) => Promise<void>;
 }) {
   const [step, setStep] = useState(0);
   const [input, setInput] = useState(initialInput);
   const [style, setStyle] = useState(initialStyle);
   const [remember, setRemember] = useState(false);
+  const [botToken, setBotToken] = useState(''),
+    [botReset, setBotReset] = useState(0);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submitted = useRef(false);
@@ -58,7 +62,11 @@ export default function Planner({
     bodyRef.current?.closest('dialog')?.scrollTo({ top: 0 });
   }, [step]);
   const update = <K extends keyof TripInput>(key: K, value: TripInput[K]) => {
-    setInput((old) => ({ ...old, [key]: value }));
+    setInput((old) => ({
+      ...old,
+      [key]: value,
+      ...(key === 'travelers' ? { adults: Number(value) - (old.children || 0) } : {}),
+    }));
     setError('');
   };
   const next = () => {
@@ -76,14 +84,15 @@ export default function Planner({
     setSubmitting(true);
     setError('');
     try {
-      const trip = await api.createTrip(input, style, requestId.current);
-      if (remember) onSaveStyle(style);
+      if (remember) await onSaveStyle(style);
+      const trip = await api.createTrip(input, style, requestId.current, botToken);
       onComplete(trip);
     } catch (error) {
       setError(
         error instanceof Error ? error.message : 'Could not start research. Please try again.',
       );
     } finally {
+      setBotReset((v) => v + 1);
       submitted.current = false;
       setSubmitting(false);
     }
@@ -273,18 +282,22 @@ export default function Planner({
                     key={label}
                     aria-pressed={input.party === label}
                     className={`chip ${input.party === label ? 'selected' : ''}`}
-                    onClick={() =>
+                    onClick={() => {
+                      const travelers =
+                        label === 'Solo'
+                          ? 1
+                          : label === 'Couple'
+                            ? 2
+                            : Math.max(2, input.travelers);
+                      const children = Math.min(input.children || 0, travelers - 1);
                       setInput({
                         ...input,
                         party: label,
-                        travelers:
-                          label === 'Solo'
-                            ? 1
-                            : label === 'Couple'
-                              ? 2
-                              : Math.max(2, input.travelers),
-                      })
-                    }
+                        travelers,
+                        children,
+                        adults: travelers - children,
+                      });
+                    }}
                   >
                     <Users size={16} />
                     {label}
@@ -315,10 +328,11 @@ export default function Planner({
                 />
               </label>
               <p className="field-note">
-                Stay comparisons currently support adult occupancy. Children and special room
-                requirements need confirmation with the property.
+                Stays are sourced leads. Dates, adult/child occupancy, rooms and amenities need
+                confirmation with the property.
               </p>
             </fieldset>
+            <AdvancedTrip value={input} onChange={setInput} />
             <fieldset>
               <legend>
                 What budget feels comfortable? <span className="required">*</span>
@@ -433,16 +447,18 @@ export default function Planner({
               <span>
                 <strong>Remember my travel style</strong>
                 <small>
-                  Save on this browser for your next escape. You can edit or delete it anytime.
+                  Save these preferences on the server for reuse. Email linking is optional in your
+                  profile.
                 </small>
               </span>
             </label>
+            <Turnstile onToken={setBotToken} resetKey={botReset} />
             <div className="info-banner">
               <Sparkles size={18} />
               <p>
-                Sole will research real sources, compare experience listings, and check stays for
-                exact dates. Interactive checks use TinyFish credits. Booking and purchasing always
-                stay with you. Trip watching is a separate opt-in.
+                Sole will research public sources and collect stay leads for your dates. Stay
+                availability requires a provider search. Research uses paid providers. Booking and
+                purchasing always stay with you. Source gaps remain visible.
               </p>
             </div>
           </>
@@ -471,7 +487,7 @@ export default function Planner({
         )}
         <button
           className="button button-primary"
-          disabled={submitting}
+          disabled={submitting || (step === 2 && !botToken)}
           onClick={step === 2 ? finish : next}
         >
           {submitting

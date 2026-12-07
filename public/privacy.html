@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Privacy draft — TravelLikeASole</title>
+    <style>
+      body {
+        font: 1.1rem/1.65 system-ui;
+        max-width: 48rem;
+        margin: auto;
+        padding: 1.5rem;
+        color: #15363a;
+      }
+      a {
+        color: #075d6c;
+      }
+      h1,
+      h2 {
+        line-height: 1.3;
+      }
+      strong {
+        font-weight: 750;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="/">Return to the planner</a>
+      <h1>Privacy notice — draft</h1>
+      <p>
+        <strong>Draft for legal review. Not approved for public launch.</strong> Updated 5 December
+        2026.
+      </p>
+      <h2>Browser identity and travel inputs</h2>
+      <p>
+        On first visit, the service creates a random user identifier and an HttpOnly browser cookie.
+        The database stores a keyed hash of that cookie, not the cookie itself. Sessions last up to
+        90 days. Travel inputs and preferences needed to research a trip are stored with the trip;
+        unsaved trips expire after 24 hours. Saved trips remain until you delete them.
+      </p>
+      <h2>Optional saved profile</h2>
+      <p>
+        Only when you choose to save do we retain your optional name and reusable preferences as a
+        saved profile. An optional email is attached only after you prove ownership with a code.
+        Email retrieval uses six-digit codes, valid for 10 minutes, with at most five attempts.
+        Codes are stored as keyed hashes. Recovery requests do not reveal whether an email is
+        registered.
+      </p>
+      <h2>Research providers and social content</h2>
+      <p>
+        The completed migration uses Neon for storage, Vercel for hosting, OpenAI for profile
+        interpretation and research/vision, Tavily for search and page extraction, Apify for
+        approved public social discovery, Cloudflare Turnstile for bot protection, and a configured
+        SMTP provider for email. During development, integrations are being replaced; check the
+        deployment documentation for the actual enabled services.
+      </p>
+      <p>
+        Only relevant travel constraints are sent to research providers. Public organizer/venue
+        handles, source links, post dates and extracted text may be stored. Individuals’ handles are
+        not retained and individuals are not identified. Social images are fetched transiently for
+        extraction and are not stored by this application. Third-party providers may process or
+        retain requests under their own policies. Those policies, processing regions and agreements
+        must be reviewed before launch.
+      </p>
+      <h2>Limits, retention and deletion</h2>
+      <p>
+        Generation and other request limits use keyed, pseudonymous identifiers. Address-based and
+        user-based anti-abuse counters use a 24-hour enforcement window and may remain until the
+        next daily cleanup after expiry (up to 48 hours in storage). IP-based limits are disabled
+        until the deployment proves reliable client-IP forwarding. When enabled, the IP is keyed
+        before storage. The application does not log emails, secrets, cookie values or raw
+        authenticated provider responses.
+      </p>
+      <p>
+        Use “Delete my data” to remove your saved profile, email, preferences and trips, and
+        invalidate its browser sessions. Data already sent to independent providers may follow their
+        retention policies. Backups, hosting logs, legal grounds, rights requests and a contact
+        channel require operator and legal review before launch.
+      </p>
+      <h2>Contact and legal review</h2>
+      <p>
+        The operator identity, privacy contact, jurisdiction, lawful bases, international transfer
+        safeguards, backup retention and applicable user rights remain to be completed. This draft
+        does not claim compliance with any specific law.
+      </p>
+    </main>
+  </body>
+</html>

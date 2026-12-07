@@ -3,8 +3,6 @@ import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { api } from './api.ts';
 import { config } from './config.ts';
-import { startWorkers } from './jobs.ts';
-import { maintenance } from './watches.ts';
 
 const dev = process.argv.includes('--dev');
 const vite = dev
@@ -32,13 +30,15 @@ const server = createServer(async (req, res) => {
   }
   // The product landing page lives at /about; the planner stays at /.
   if (/^\/about\/?(?:\?.*)?$/.test(req.url || '')) req.url = '/landing.html';
+  if (/^\/(?:terms|privacy)\/?(?:\?.*)?$/.test(req.url || ''))
+    req.url = (req.url || '').split('?')[0].replace(/\/$/, '') + '.html';
   if (vite) {
     vite.middlewares(req, res);
     return;
   }
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   );
   try {
     const pathname = decodeURIComponent(
@@ -71,32 +71,13 @@ const server = createServer(async (req, res) => {
     res.end('Build the frontend with npm run build first.');
   }
 });
-let stopWorkers = () => {};
-let maintenanceBusy = false;
-const maintain = async () => {
-  if (maintenanceBusy) return;
-  maintenanceBusy = true;
-  try {
-    await maintenance();
-  } catch {
-    console.error('Watch maintenance failed; it will retry.');
-  } finally {
-    maintenanceBusy = false;
-  }
-};
-const timer = setInterval(maintain, 30000);
-timer.unref();
 server.listen(config.port, config.host, () => {
-  stopWorkers = startWorkers();
-  void maintain();
   console.log(
-    `TravelLikeaSole: http://${config.host}:${config.port}\nTinyFish: ${config.apiKey ? 'configured' : 'set TINYFISH_API_KEY in .env'}\nMode: ${dev ? 'development' : 'production'}`,
+    `TravelLikeaSole: http://${config.host}:${config.port}\nResearch: ${config.researchConfigured ? 'configured' : 'configure Tavily and OpenAI in server/.env'}\nMode: ${dev ? 'development' : 'production'}`,
   );
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
-    stopWorkers();
-    clearInterval(timer);
     server.close();
     void vite?.close();
     setTimeout(() => process.exit(0), 1500).unref();

@@ -1,6 +1,17 @@
 import type { ResearchState, RecommendationRanking } from './research.ts';
 
 export type TravelStyle = {
+  mobility?: {
+    maxWalkingMinutesPerDay: number | null;
+    maxContinuousWalkingMinutes: number | null;
+    stairs: 'avoid' | 'okay' | 'unknown';
+    stepFreeRequired: boolean;
+    hikingDifficulty: 'easy' | 'moderate' | 'hard' | null;
+    maxHikingMinutes: number | null;
+  };
+  foodSafety?: { allergies: string[]; exclusions: string[] };
+  stayRequirements?: string[];
+  excludedExperiences?: string[];
   pace: string;
   atmosphere: string;
   walking: string;
@@ -12,6 +23,16 @@ export type TravelStyle = {
 };
 
 export type TripInput = {
+  adults?: number;
+  children?: number;
+  fixedCommitments?: {
+    id: string;
+    title: string;
+    day: number;
+    startTime: string;
+    endTime: string;
+  }[];
+  contingencyPercent?: number;
   destination: string;
   origin: string;
   dateMode: 'flexible' | 'exact';
@@ -30,6 +51,8 @@ export type TripInput = {
 };
 
 export type PlanItem = {
+  // Fixed user commitments remain locked across research and edits.
+  fixed?: boolean;
   id: string;
   time: string;
   title: string;
@@ -51,6 +74,7 @@ export type PlanItem = {
 };
 
 export type Trip = {
+  constraintConflicts?: string[];
   id: string;
   input: TripInput;
   style: TravelStyle;
@@ -62,6 +86,8 @@ export type Trip = {
   summary?: string;
   saved?: boolean;
 };
+export const isLaunchKyoto = (destination: string) =>
+  /^kyoto(?:\s*,\s*(?:kyoto(?: prefecture)?\s*,\s*)?japan)?$/i.test(destination.trim());
 
 export const defaultStyle: TravelStyle = {
   pace: '',
@@ -101,6 +127,44 @@ export function tripDays(input: TripInput): number {
 }
 
 export function validateInput(input: TripInput): string | null {
+  if (
+    input.children !== undefined &&
+    (!Number.isInteger(input.children) || input.children < 0 || input.children >= input.travelers)
+  )
+    return 'Choose a valid child count with at least one adult.';
+  if (input.adults !== undefined && input.adults + (input.children || 0) !== input.travelers)
+    return 'Adults and children must add up to the traveler count.';
+  if (
+    input.rooms !== undefined &&
+    (!Number.isInteger(input.rooms) || input.rooms < 1 || input.rooms > 20)
+  )
+    return 'Choose a valid room count.';
+  const commitments = input.fixedCommitments || [];
+  if (new Set(commitments.map((c) => c.id)).size !== commitments.length)
+    return 'Fixed commitments must have unique IDs.';
+  for (const c of commitments) {
+    if (c.day < 1 || c.day > tripDays(input) || c.startTime >= c.endTime)
+      return 'Check the day and times of each fixed commitment.';
+    if (
+      commitments.some(
+        (other) =>
+          other.id !== c.id &&
+          other.day === c.day &&
+          other.startTime < c.endTime &&
+          c.startTime < other.endTime,
+      )
+    )
+      return 'Fixed commitments cannot overlap.';
+    const minute = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
+    if (c.day === 1 && input.arrivalTime && minute(c.startTime) < minute(input.arrivalTime) + 90)
+      return 'A fixed commitment conflicts with the arrival buffer.';
+    if (
+      c.day === tripDays(input) &&
+      input.departureTime &&
+      minute(c.endTime) > minute(input.departureTime) - 90
+    )
+      return 'A fixed commitment conflicts with the departure buffer.';
+  }
   if (!input.destination.trim()) return 'Choose a destination to start your escape.';
   if (!Number.isFinite(Number(input.budget)) || Number(input.budget) <= 0)
     return 'Enter a budget greater than zero. You can adjust it later.';

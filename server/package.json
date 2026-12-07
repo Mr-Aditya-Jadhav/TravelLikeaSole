@@ -1,0 +1,11 @@
+{
+  "name": "travel-like-a-sole-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "npm run typecheck:server --prefix .."
+  }
+}

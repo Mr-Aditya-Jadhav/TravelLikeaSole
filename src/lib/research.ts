@@ -1,4 +1,30 @@
-export type ApiKind = 'Search' | 'Fetch' | 'Browser' | 'Agent' | 'Monitor';
+export type ApiKind = 'Search' | 'Fetch' | 'Agent';
+export type KnowItem = {
+  id: string;
+  kind: 'event' | 'advisory' | 'news';
+  title: string;
+  summary: string;
+  sourceType: 'social' | 'news' | 'web';
+  sourceUrl: string;
+  postDate: string | null;
+  eventDate: string | null;
+  eventTime: string | null;
+  priceText: string | null;
+  originalText: string;
+  language: string | null;
+  venue: string | null;
+  organization?: string;
+  retrievedAt: string;
+  verification: 'discovered_not_verified' | 'reported' | 'corroborated';
+  corroboratingUrls: string[];
+};
+export type SavedProfile = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  preferences: import('./planner').TravelStyle | null;
+  version: number;
+};
 export type Evidence = {
   id: string;
   url: string;
@@ -8,14 +34,26 @@ export type Evidence = {
   category: string;
   source: ApiKind;
   publishedAt?: string | null;
+  sourceType?: 'web' | 'news' | 'social';
+  publicationDateKind?: 'provider_estimate' | 'source_stated' | null;
 };
 export type Candidate = {
+  hikingDifficulty?: 'easy' | 'moderate' | 'hard' | null;
+  amenities?: string[];
   id: string;
   name: string;
   category: 'attraction' | 'food' | 'stay' | 'transport' | 'event';
   description: string;
   url: string;
   evidenceIds: string[];
+  fieldEvidence?: Record<
+    string,
+    {
+      evidenceId: string;
+      quote: string;
+      verification: 'reported' | 'corroborated' | 'verified_primary';
+    }[]
+  >;
   durationMinutes: number | null;
   walkingMinutes: number | null;
   stepFree: boolean | null;
@@ -62,6 +100,7 @@ export type ResearchEvent = {
   providerId?: string;
 };
 export type ResearchState = {
+  knowBefore?: KnowItem[];
   jobId: string;
   status: 'queued' | 'researching' | 'validating' | 'ready' | 'partial' | 'failed' | 'cancelled';
   phase: string;
@@ -73,32 +112,9 @@ export type ResearchState = {
   destination?: { name: string; timezone: string | null };
   ranking?: { version: 'hybrid-v1'; method: string; beamWidth: number; rankedAt: string };
 };
-export type TripChange = {
-  id: string;
-  detectedAt: string;
-  summary: string;
-  sourceUrl: string;
-  relevant: boolean | null;
-  disposition: 'new' | 'dismissed';
-  baseline?: boolean;
-};
-export type TripWatch = {
-  id: string;
-  tripId: string;
-  status: 'active' | 'paused' | 'stopped' | 'failed' | 'creating';
-  type: 'fetch' | 'search';
-  target: string;
-  frequency: 'daily' | 'six_hourly';
-  expiresAt: string;
-  createdAt: string;
-  lastCheckedAt?: string;
-  lastError?: string;
-  delivery: 'webhook' | 'server';
-  changes: TripChange[];
-};
 export type ServerStatus = {
   configured: boolean;
   mode: string;
-  monitoringDelivery: 'webhook' | 'server';
+  databaseConfigured: boolean;
   capabilities: string[];
 };

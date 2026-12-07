@@ -1,3 +1,4 @@
+import { structuredEligible, reserveCommitments, finalConflicts } from './constraints.ts';
 import type { Candidate, Evidence, RecommendationRanking } from '../src/lib/research.ts';
 import {
   budgetTotal,
@@ -21,6 +22,7 @@ import {
 
 export const candidateCost = normalizedCost;
 export function eligible(candidate: Candidate, style: TravelStyle): boolean {
+  if (!structuredEligible(candidate, style)) return false;
   if (
     /\b(?:avoid|exclude|never|must|require|only|allerg\w*)\b|\bdo not\b|\bdon't\b|\bno (?!preference)/i.test(
       style.notes,
@@ -219,6 +221,11 @@ function feasible(
     sameDay.reduce((total, choice) => total + (choice.candidate.walkingMinutes || 0), 0) +
     (candidate.walkingMinutes || 0);
   if (
+    trip.style.mobility?.maxWalkingMinutesPerDay &&
+    walking > trip.style.mobility.maxWalkingMinutesPerDay
+  )
+    return null;
+  if (
     (trip.style.walking === 'Minimal walking' && walking > 30) ||
     (trip.style.walking === 'Easy walks' && walking > 90)
   )
@@ -342,6 +349,7 @@ function placeholder(slot: Slot, trip: Trip): PlanItem {
   };
 }
 export function schedule(trip: Trip, candidates: Candidate[], evidence: Evidence[]): Trip {
+  trip = reserveCommitments(trip);
   const allRanked = rankCandidates(candidates, trip, evidence);
   const ranked = allRanked.filter(
     (c) =>

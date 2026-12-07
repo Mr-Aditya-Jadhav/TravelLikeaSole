@@ -38,7 +38,7 @@ Each candidate receives a base score from normalized components:
 | Freshness       |   0.07 | Source retrieval age; shorter decay for volatile categories                  |
 | Budget fit      |   0.15 | Comparable currency, party size, room/night basis, and a planning allocation |
 
-Evidence detail depends on support and completeness, not whether the data arrived through Agent, Browser, or Fetch. A retrieval timestamp is used separately from publication or event dates. Freshness half-lives are 14 days for attraction descriptions and two days for the other, more volatile categories. Missing or invalid retrieval dates receive a conservative default.
+Evidence detail depends on support and completeness, not whether the data arrived through Agent or Fetch. A retrieval timestamp is used separately from publication or event dates. Freshness half-lives are 14 days for attraction descriptions and two days for the other, more volatile categories. Missing or invalid retrieval dates receive a conservative default.
 
 Unknown prices receive a conservative score and stay unknown in the cost summary. Foreign currencies are not silently converted. The budget allocation is a ranking heuristic, not an estimate of an unobserved trip total. The schedule separately rejects any combination whose comparable known spending exceeds the selected cap.
 
@@ -82,7 +82,7 @@ The beam is bounded and therefore approximate; it does not guarantee a globally 
 
 ## Existing trips, locks, and explanations
 
-**Improve recommendations** reuses the trip’s existing source records and candidates. It does not start another TinyFish research run. Locked activities and locked rest blocks are reserved before the search; their identities, descriptions, and times remain intact. Unlocked items can be rebuilt into a more suitable combination. Optimistic version checks protect concurrent edits.
+**Improve recommendations** reuses the trip’s existing source records and candidates. It does not start another provider research run. Locked activities and locked rest blocks are reserved before the search; their identities, descriptions, and times remain intact. Unlocked items can be rebuilt into a more suitable combination. Optimistic version checks protect concurrent edits.
 
 Retrying missing research has a different purpose: it keeps already edited sourced items and fills unresolved slots when possible. It does not silently replace an existing valid plan.
 

@@ -4,29 +4,42 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env --experimental-strip-types server/index.ts --dev",
+    "dev": "node --env-file-if-exists=.env --env-file-if-exists=server/.env --experimental-strip-types server/index.ts --dev",
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
-    "start": "node --env-file-if-exists=.env --experimental-strip-types server/index.ts",
+    "start": "node --env-file-if-exists=server/.env --experimental-strip-types server/index.ts",
     "preview": "npm run start",
-    "expire-watches": "node --env-file-if-exists=.env --experimental-strip-types server/expire-watches.ts",
     "test": "node --experimental-strip-types --test src/lib/planner.test.ts server/*.test.ts",
-    "test:live": "node --env-file-if-exists=.env --experimental-strip-types server/live-check.ts",
-    "test:e2e": "node --env-file-if-exists=.env --experimental-strip-types server/e2e.ts"
+    "test:live": "node --env-file-if-exists=server/.env --experimental-strip-types server/live-check.ts",
+    "test:e2e": "node --env-file-if-exists=server/.env --experimental-strip-types server/e2e.ts",
+    "typecheck": "tsc -b && tsc -p tsconfig.server.json",
+    "typecheck:server": "tsc -p tsconfig.server.json",
+    "build:frontend": "node scripts/check-pair.mjs && tsc -b && vite build",
+    "db:migrate": "node --env-file-if-exists=server/.env --experimental-strip-types server/migrate.ts",
+    "pair:frontend": "node --env-file-if-exists=.env scripts/pair-frontend.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@vercel/functions": "^3.12.1",
+    "apify-client": "^3.0.0",
+    "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.468.0",
-    "playwright-core": "^1.64.1",
+    "nodemailer": "^10.6.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^26.6.6",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.7.0",
     "prettier": "^3.9.10",
     "typescript": "~5.9.2",
     "vite": "^7.1.0"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

@@ -10,3 +10,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <App />
   </React.StrictMode>,
 );
+
+import './tokens.css';
+try {
+  document.documentElement.dataset.theme =
+    localStorage.getItem('sole.theme') === 'dark' ? 'dark' : 'light';
+} catch {}
